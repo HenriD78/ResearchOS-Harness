@@ -5,8 +5,8 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from researchos.baseline_a.__main__ import main
-from researchos.baseline_a.runner import load_questions
+from researchos.baseline_1.__main__ import main
+from researchos.baseline_1.runner import load_questions
 from researchos.llm.ollama import Generation, Ollama, OllamaError
 
 
@@ -35,7 +35,7 @@ def connection(tmp_path, monkeypatch):
 
 
 def read_results():
-    directory, = Path("results").glob("baseline_a_*")
+    directory, = Path("results").glob("baseline_1_*")
     records = [json.loads(line) for line in (directory / "results.jsonl").read_text().splitlines()]
     with (directory / "summary.csv").open(newline="") as summary:
         return records, list(csv.DictReader(summary))
@@ -58,7 +58,7 @@ def test_single_question(connection, capsys):
     (record,), (summary,) = read_results()
     assert body["messages"] == [{"role": "user", "content": record["prompt"]}]
     assert record["prompt"].endswith("Question:\nExplain {RAG}.")
-    assert record["prompt_version"] == "baseline_a.v1"
+    assert record["prompt_version"] == "baseline_1.v1"
     assert record["answer"] == "  Original answer.\n"
     assert record["latency_ms"] >= 0
     assert summary["input_tokens"] == "41" and summary["output_tokens"] == "13"

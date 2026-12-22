@@ -8,8 +8,8 @@ from time import perf_counter
 from researchos.llm.ollama import Ollama, OllamaError
 
 
-PROMPT_VERSION = "baseline_a.v1"
-PROMPT = files("researchos.baseline_a").joinpath("prompt.txt").read_text(encoding="utf-8").strip()
+PROMPT_VERSION = "baseline_1.v1"
+PROMPT = files("researchos.baseline_1").joinpath("prompt.txt").read_text(encoding="utf-8").strip()
 
 
 @dataclass(frozen=True)

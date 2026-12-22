@@ -3,15 +3,15 @@ import math
 import sys
 from pathlib import Path
 
-from researchos.baseline_a.runner import Question, load_questions, run_question
+from researchos.baseline_1.runner import Question, load_questions, run_question
 from researchos.evaluation.results import result_files
 from researchos.llm.ollama import Generation, Ollama, OllamaError
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="python3 -m researchos.baseline_a",
-        description="ResearchOS Baseline A · local Ollama",
+        prog="python3 -m researchos.baseline_1",
+        description="ResearchOS Baseline 1 · local Ollama",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     source = parser.add_mutually_exclusive_group(required=True)
@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
             questions = [Question("single", args.question.strip())]
         client.check_model()
         successes = 0
-        with result_files(Path("results"), "baseline_a") as (directory, save):
+        with result_files(Path("results"), "baseline_1") as (directory, save):
             print(f"Results: {directory}", file=sys.stderr, flush=True)
             for item in questions:
                 result = run_question(client, item)

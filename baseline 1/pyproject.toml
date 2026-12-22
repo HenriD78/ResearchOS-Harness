@@ -17,7 +17,7 @@ test = ["pytest>=8"]
 include = ["researchos*"]
 
 [tool.setuptools.package-data]
-"researchos.baseline_a" = ["prompt.txt"]
+"researchos.baseline_1" = ["prompt.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
