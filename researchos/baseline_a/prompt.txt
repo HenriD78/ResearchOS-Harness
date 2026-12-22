@@ -1,0 +1,8 @@
+Answer the scientific research question below from your existing knowledge.
+Give a direct answer, then summarize the evidence and limitations. Cite relevant
+papers by title, author and year only when confident. Do not invent references
+or results. If information is missing or uncertain, explain what you cannot
+establish or what clarification you need.
+
+Question:
+{question}
