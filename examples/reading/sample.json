@@ -1,0 +1,16 @@
+{
+  "note": "Synthetic. For development only. These records describe no published research.",
+  "passages": [
+    {"id": "P01-p2-1", "paper_id": "P01", "page": 2, "text": "3 Evaluation We measure retrieval accuracy on the test split of DemoQA. The method reaches 84% accuracy."},
+    {"id": "P02-p3-1", "paper_id": "P02", "page": 3, "text": "4 Results On the validation split of DemoQA our retriever obtains 81% accuracy."}
+  ],
+  "valid_refs": [
+    {"paper_id": "P01", "passage_id": "P01-p2-1", "page": 2, "quote": "The method reaches 84% accuracy"},
+    {"paper_id": "P02", "passage_id": "P02-p3-1", "page": 3, "quote": "our retriever obtains 81% accuracy"}
+  ],
+  "invalid_refs": [
+    {"paper_id": "P01", "passage_id": "P01-p2-1", "page": 3, "quote": "The method reaches 84% accuracy"},
+    {"paper_id": "P01", "passage_id": "P01-p2-1", "page": 2, "quote": "The method reaches 94% accuracy"},
+    {"paper_id": "P02", "passage_id": "P01-p2-1", "page": 2, "quote": "The method reaches 84% accuracy"}
+  ]
+}
