@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "researchos-harness"
+version = "0.1.0"
+description = "ResearchOS v1 research skill controller"
+requires-python = ">=3.12"
+license = "LicenseRef-MITNC-1.0"
+license-files = ["LICENSE"]
+dependencies = ["pydantic>=2.10,<3"]
+
+[project.optional-dependencies]
+gemini = ["google-genai>=1.38,<3", "python-dotenv>=1,<2"]
+test = ["pytest>=8,<10"]
+
+[tool.setuptools.packages.find]
+include = ["researchos", "researchos.*"]
+
+[tool.setuptools.package-data]
+"*" = ["SKILL.md"]

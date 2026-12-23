@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="104" height="104" viewBox="0 0 26 26" shape-rendering="crispEdges">
+  <title>ResearchOS — Slab pixel</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .tile { fill: white }
+      .mark { fill: black }
+    }
+  </style>
+  <path class="tile" fill="black" d="M4 1H22V2H24V4H25V22H24V24H22V25H4V24H2V22H1V4H2V2H4Z"/>
+  <g class="mark" fill="white">
+    <path fill-rule="evenodd" d="
+      M3 4H17V6H20V14H18V16H10V19H12V22H3V19H5V7H3Z
+      M11 7H15V8H16V9H17V12H16V13H15V14H11V13H10V12H9V9H10V8H11Z"/>
+    <path d="M11 9H13V11H11Z"/>
+    <path d="M14 14H19V15H21V17H23V22H18V20H16V18H14Z"/>
+  </g>
+</svg>

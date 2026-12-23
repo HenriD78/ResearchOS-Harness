@@ -1,0 +1,123 @@
+"""ResearchOS v1. The stable boundary shared by plugins, clients and evaluation."""
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Annotated, Any, Literal, Protocol
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+Mode = Literal["discover", "read", "compare"]
+Status = Literal["planned", "needs_input", "done", "insufficient", "error"]
+Verdict = Literal["comparable", "incompatible", "insufficient"]
+Identifier = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class Record(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False, revalidate_instances="always")
+
+
+class Route(Record):
+    mode: Mode | None
+
+
+class Request(Record):
+    session_id: Identifier
+    action: Literal["plan", "run", "resume", "trace"]
+    question: str = ""
+    mode: Mode | None = None
+    paper_ids: list[Identifier] = Field(default_factory=list)
+
+
+class Plan(Record):
+    mode: Mode
+    question: Identifier
+    paper_ids: list[Identifier] = Field(default_factory=list)
+    allowed_tools: list[str] = Field(default_factory=list)
+
+
+class Paper(Record):
+    id: Identifier
+    title: Identifier
+    year: int
+    abstract: str
+    source_url: str
+    pdf_path: Path
+
+
+class Passage(Record):
+    id: Identifier
+    paper_id: Identifier
+    page: int = Field(ge=1)
+    text: Identifier
+
+
+class Ref(Record):
+    paper_id: Identifier
+    passage_id: Identifier
+    page: int = Field(ge=1)
+    quote: Identifier
+
+
+class Finding(Record):
+    dataset: str | None = None
+    split: str | None = None
+    metric: str | None = None
+    protocol: str | None = None
+    value: float | None = None
+    unit: str | None = None
+    ref: Ref | None = None
+
+
+class Comparison(Record):
+    verdict: Verdict
+    reason: Identifier
+    left: Finding
+    right: Finding
+
+
+class Answer(Record):
+    markdown: Identifier
+    paper_ids: list[Identifier] = Field(default_factory=list)
+    refs: list[Ref] = Field(default_factory=list)
+    verdict: Verdict | None = None
+
+
+class Event(Record):
+    step: int = Field(ge=1)
+    kind: str
+    tool: str | None = None
+    outcome: str
+    elapsed_ms: float = Field(default=0, ge=0)
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+
+
+class Reply(Record):
+    session_id: Identifier
+    status: Status
+    plan: Plan | None = None
+    answer: Answer | None = None
+    events: list[Event] = Field(default_factory=list)
+
+
+class Context(Protocol):
+    def call(self, name: str, **args: Any) -> Any: ...
+    def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T: ...
+
+
+@dataclass(frozen=True)
+class Plugin:
+    name: Mode
+    instructions: Path
+    tools: Mapping[str, Callable[..., Any]]
+    execute: Callable[[Plan, Context], Answer]
+    version: str = "1"
+
+
+class ToolError(Exception):
+    """Raise with a stable code. Never include the raw exception or credentials."""
+
+    def __init__(self, code: Literal["NOT_FOUND", "NO_TEXT", "INSUFFICIENT", "TRANSIENT"]):
+        super().__init__(code)
+        self.code = code

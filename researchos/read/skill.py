@@ -1,0 +1,98 @@
+"""Fixed reading workflow: resolve, retrieve, generate, verify."""
+
+import json
+import re
+
+from pydantic import Field
+
+from researchos.contracts import Answer, Context, Passage, Plan, Record, Ref
+from researchos.evidence import locate
+
+MIN_QUOTE_WORDS = 3
+NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+# Three bare values in a row: a table line whose column headers were lost in extraction.
+TABLE_ROW = re.compile(r"(?<!\S)(?:\d+(?:[.,]\d+)*%?\s+){2}\d+(?:[.,]\d+)*%?(?!\S)")
+
+
+class Claim(Record):
+    statement: str
+    passage_id: str
+    quote: str
+
+
+class Reading(Record):
+    answered: bool
+    claims: list[Claim] = Field(default_factory=list)
+
+
+def _prompt(question: str, title: str, passages: list[Passage], rejected: list[str]) -> str:
+    excerpts = [{"passage_id": p.id, "page": p.page, "text": p.text} for p in passages]
+    prompt = (f"Paper: {json.dumps(title, ensure_ascii=False)}\n"
+              f"Passages:\n{json.dumps(excerpts, ensure_ascii=False, indent=1)}\n"
+              f"Question: {json.dumps(question, ensure_ascii=False)}")
+    if rejected:
+        prompt += ("\nA previous attempt failed verification. Fix these problems, or set "
+                   "answered to false:\n- " + "\n- ".join(rejected))
+    return prompt
+
+
+def _verify(claim: Claim, by_id: dict[str, Passage], question: str) -> tuple[Ref | None, str]:
+    """Return a reference in the source's own words, or the reason to withhold the claim."""
+    passage = by_id.get(claim.passage_id)
+    if passage is None:
+        return None, f"Unknown passage_id {claim.passage_id!r}."
+    if not claim.statement.strip():
+        return None, "Empty statement."
+    quote = locate(claim.quote, passage.text)
+    if quote is None:
+        return None, f"Quote is not in {passage.id}: {claim.quote[:200]!r}."
+    if len(quote.split()) < MIN_QUOTE_WORDS:
+        return None, f"Quote is too short to check: {quote!r}."
+    if TABLE_ROW.search(quote):
+        return None, f"Columns of this table row cannot be checked: {quote[:200]!r}."
+    # Check the quote, not the passage: a value from another table row is a wrong answer.
+    known = set(NUMBER.findall(quote)) | set(NUMBER.findall(question))
+    missing = [n for n in NUMBER.findall(claim.statement) if n not in known]
+    if missing:
+        return None, f"The quote does not contain these numbers: {', '.join(missing)}."
+    return Ref(paper_id=passage.paper_id, passage_id=passage.id, page=passage.page, quote=quote), ""
+
+
+def _render(kept: list[tuple[str, Ref]], withheld: int) -> tuple[str, list[Ref]]:
+    refs = list(dict.fromkeys(ref for _, ref in kept))
+    lines = [f"{statement} [{refs.index(ref) + 1}]" for statement, ref in kept]
+    evidence = [f'{i}. PDF page {ref.page}: "{ref.quote}"' for i, ref in enumerate(refs, 1)]
+    markdown = "\n\n".join(lines) + "\n\n**Evidence**\n\n" + "\n".join(evidence)
+    if withheld:
+        noun = "statement" if withheld == 1 else "statements"
+        markdown += f"\n\n*Withheld {withheld} {noun} that failed the evidence check.*"
+    return markdown, refs
+
+
+def execute(plan: Plan, ctx: Context) -> Answer:
+    paper = ctx.call("paper", paper_id=plan.paper_ids[0])
+    passages = ctx.call("passages", paper=paper, query=plan.question)
+    by_id = {p.id: p for p in passages}
+
+    kept, rejected = [], []
+    # A second attempt runs only when no claim survived. With routing, that is at
+    # most three model calls, which is the default budget for a run.
+    for _ in range(2):
+        reading = ctx.generate(_prompt(plan.question, paper.title, passages, rejected), Reading)
+        rejected = []
+        for claim in reading.claims if reading.answered else []:
+            ref, problem = _verify(claim, by_id, plan.question)
+            if ref:
+                kept.append((" ".join(claim.statement.split()), ref))
+            else:
+                rejected.append(problem)
+        if kept or not rejected:
+            break
+    if not kept:
+        # The controller turns this verdict into the "insufficient" status.
+        return Answer(markdown="The retrieved passages do not support an answer.",
+                      paper_ids=[paper.id], verdict="insufficient")
+
+    markdown, refs = _render(kept, len(rejected))
+    ctx.call("check_refs", refs=refs, passages=passages)
+    return Answer(markdown=markdown, paper_ids=[paper.id], refs=refs)

@@ -1,3 +1,7 @@
+.researchos/
+config.toml
+build/
+dist/
 .DS_Store
 .venv/
 __pycache__/
@@ -5,3 +9,5 @@ __pycache__/
 *.egg-info/
 baseline 1/results/
 baseline 2/results/
+
+.env
