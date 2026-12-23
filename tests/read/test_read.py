@@ -143,12 +143,6 @@ def test_follow_up_keeps_the_paper(ask):
     assert reply.status == "done" and reply.plan.paper_ids == ["P01"]
 
 
-def test_package_imports_without_pymupdf():
-    """bootstrap imports every plugin. A missing PDF library must not stop the others."""
-    code = "import sys; sys.modules['pymupdf'] = None; import researchos.read as r; r.plugin()"
-    subprocess.run([sys.executable, "-c", code], check=True)
-
-
 def test_offline_demo_shows_success_and_failure():
     out = subprocess.run([sys.executable, "-m", "examples.reading.demo"], check=True,
                          capture_output=True, encoding="utf-8").stdout

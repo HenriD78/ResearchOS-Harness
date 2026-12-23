@@ -4,7 +4,7 @@ from time import perf_counter
 
 from pydantic import TypeAdapter, ValidationError
 
-from researchos.contracts import ToolError
+from researchos.contracts import MissingDependencyError, ToolError
 
 from .config import Settings
 from .events import Stop
@@ -85,6 +85,8 @@ class Execution:
                 status = {"NOT_FOUND": "needs_input", "NO_TEXT": "insufficient",
                           "INSUFFICIENT": "insufficient"}.get(code, "error")
                 failure = Stop(f"{name or 'Model'} failed ({code}).", status)
+            except MissingDependencyError as exc:
+                outcome, failure = "missing_dependency", Stop(str(exc))
             except ProviderError as exc:
                 outcome, failure = "provider_error", Stop(str(exc))
             except ValidationError:

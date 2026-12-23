@@ -115,6 +115,10 @@ class Plugin:
     version: str = "1"
 
 
+class MissingDependencyError(ImportError):
+    """A fixed, client-safe installation hint for an optional dependency."""
+
+
 class ToolError(Exception):
     """Raise with a stable code. Never include the raw exception or credentials."""
 

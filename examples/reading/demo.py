@@ -15,8 +15,9 @@ from tempfile import TemporaryDirectory
 
 from researchos import read
 from researchos.bootstrap import build
-from researchos.contracts import Paper, Plugin, Request, ToolError
+from researchos.contracts import MissingDependencyError, Paper, Plugin, Request, ToolError
 from researchos.core.config import Settings
+from researchos.evidence.pdf import require_pymupdf
 
 PAGES = [
     ["Abstract", "We study a synthetic retriever for demonstration purposes only."],
@@ -37,7 +38,7 @@ class ScriptedModel:
 
 
 def write_pdf(path: Path, pages: list[list[str]]) -> Path:
-    import pymupdf
+    pymupdf = require_pymupdf()
 
     with pymupdf.open() as document:
         for paragraphs in pages:
@@ -69,6 +70,10 @@ def main():
     args = parser.parse_args()
     if bool(args.pdf) != bool(args.question):
         parser.error("use --pdf and --question together")
+    try:
+        require_pymupdf()
+    except MissingDependencyError as exc:
+        parser.error(str(exc))
     sys.stdout.reconfigure(encoding="utf-8")
 
     with TemporaryDirectory(ignore_cleanup_errors=True) as root:

@@ -4,7 +4,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from researchos.contracts import Paper, Passage, ToolError
+from researchos.contracts import MissingDependencyError, Paper, Passage, ToolError
 
 MAX_CHARS = 1200    # longest passage before splitting at a sentence
 PARAGRAPH = 200     # shorter blocks are headings, captions or table rows
@@ -85,10 +85,22 @@ def chunk(blocks: list[str]) -> list[str]:
     return chunks
 
 
+def require_pymupdf():
+    """Keep plugin discovery usable without the reading extra."""
+    try:
+        import pymupdf
+    except ModuleNotFoundError as exc:
+        if exc.name != "pymupdf":
+            raise
+        raise MissingDependencyError(
+            'PDF reading requires PyMuPDF. From the project root, run python -m pip install -e ".[reading]"'
+        ) from None
+    return pymupdf
+
+
 @lru_cache(maxsize=32)
 def _pages(path: Path, _mtime: int, _size: int) -> tuple[tuple[str, ...], ...]:
-    # Imported here so that the package loads before PyMuPDF is installed.
-    import pymupdf
+    pymupdf = require_pymupdf()
 
     # Expand ligatures: a reader searching the page types "fi", not U+FB01.
     flags = pymupdf.TEXT_PRESERVE_WHITESPACE | pymupdf.TEXT_MEDIABOX_CLIP

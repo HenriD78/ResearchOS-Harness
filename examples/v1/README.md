@@ -1,7 +1,8 @@
 # ResearchOS v1 · Student 1
 
 Use Python 3.12 from the repository root. The minimal local install requires Pydantic v2.
-The lock file captures the full development environment, including the optional Gemini SDK.
+The lock file captures the full development environment, including the optional Gemini SDK
+and PyMuPDF. Use `.[reading,test]` instead of `.[test]` below to include the PDF tests.
 
 ```sh
 python3 -m venv .venv
