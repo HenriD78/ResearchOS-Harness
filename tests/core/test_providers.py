@@ -1,0 +1,126 @@
+import json
+import os
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import pytest
+from pydantic import ValidationError
+
+from researchos.contracts import Route
+from researchos.core.config import Settings
+from researchos.core.providers.base import ProviderError, provider, usage
+from researchos.core.providers.gemini import Gemini
+from researchos.core.providers.ollama import Ollama
+
+
+def response(payload):
+    return Mock(status=200, read=Mock(return_value=json.dumps(payload).encode()))
+
+
+def test_example_config():
+    assert Settings.load(Path("config.example.toml")) == Settings()
+
+
+@pytest.fixture
+def local():
+    with patch("researchos.core.providers.ollama.HTTPConnection") as factory:
+        yield factory.return_value
+        assert all(call.args[0] == "127.0.0.1" for call in factory.call_args_list)
+
+
+def tags(**kwargs):
+    return response({"models": [{"name": "qwen3.5:4b", **kwargs}]})
+
+
+def test_local_schema_and_usage(local):
+    local.getresponse.side_effect = [
+        tags(),
+        response({"done": True, "message": {"content": '{"mode":"discover"}'},
+                  "prompt_eval_count": 40, "eval_count": 9}),
+    ]
+    result = Ollama(Settings()).generate("Survey retrieval systems", Route)
+    assert result.mode == "discover"
+    assert usage.get() == (40, 9)
+    _, chat = local.request.call_args_list
+    body = json.loads(chat.args[2])
+    assert chat.args[1] == "/api/chat"
+    assert body["format"] == Route.model_json_schema()
+    assert body["stream"] is False and body["think"] is False
+    assert "tools" not in body
+
+
+@pytest.mark.parametrize("data", [
+    {"models": []}, {"models": [{"name": "qwen3.5:4b", "remote_model": "cloud"}]},
+])
+def test_local_refuses_unavailable_or_cloud(local, data):
+    local.getresponse.return_value = response(data)
+    with pytest.raises(ProviderError):
+        Ollama(Settings()).generate("text", Route)
+    local.request.assert_called_once_with("GET", "/api/tags")
+
+
+@pytest.mark.parametrize("body,error", [
+    (response({"done": True, "message": {"content": "not JSON"}}), ValidationError),
+    (response({"done": True, "done_reason": "length"}), ProviderError),
+    (TimeoutError(), TimeoutError),
+])
+def test_local_provider_failures(local, body, error):
+    local.getresponse.side_effect = [tags(), body]
+    with pytest.raises(error):
+        Ollama(Settings()).generate("text", Route)
+    assert local.request.call_count == 2
+
+
+@pytest.fixture
+def google(tmp_path, monkeypatch):
+    pytest.importorskip("google.genai")
+    pytest.importorskip("dotenv")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("GOOGLE_AI_STUDIO", raising=False)
+    with patch("google.genai.Client") as client:
+        yield client
+
+
+def test_gemini_requires_key(google):
+    with pytest.raises(ProviderError, match="GOOGLE_AI_STUDIO"):
+        Gemini(Settings(provider="gemini")).generate("q", Route)
+    google.assert_not_called()
+
+
+def test_gemini_config_and_no_secrets(google):
+    Path(".env").write_text("GOOGLE_AI_STUDIO = fake-secret\n")
+    generate = google.return_value.models.generate_content
+    generate.return_value = Mock(text='{"mode":"read"}', candidates=[Mock(finish_reason="STOP")],
+                                 usage_metadata=None)
+    client = provider(Settings(provider="gemini"))
+    assert client.generate("question", Route) == Route(mode="read")
+    assert google.call_args.kwargs["api_key"] == "fake-secret"
+    assert google.call_args.kwargs["http_options"]["retry_options"]["attempts"] == 1
+    assert "fake-secret" not in str(generate.call_args)
+    assert generate.call_args.kwargs["config"]["response_json_schema"] == Route.model_json_schema()
+    generate.side_effect = RuntimeError("fake-secret")
+    with pytest.raises(ProviderError) as err:
+        client.generate("question", Route)
+    assert "fake-secret" not in str(err.value)
+
+
+def test_gemini_bad_json_and_timeout(google, monkeypatch):
+    monkeypatch.setenv("GOOGLE_AI_STUDIO", "fake-secret")
+    generate = google.return_value.models.generate_content
+    generate.side_effect = [
+        Mock(text='{"mode":"forbidden"}', candidates=[Mock(finish_reason="STOP")],
+             usage_metadata=None), TimeoutError(),
+    ]
+    client = Gemini(Settings(provider="gemini"))
+    with pytest.raises(ValidationError):
+        client.generate("question", Route)
+    with pytest.raises(TimeoutError):
+        client.generate("question", Route)
+
+
+@pytest.mark.parametrize("name", ["ollama", "gemini"])
+def test_opt_in_smoke(name):
+    if os.getenv("RESEARCHOS_LIVE_PROVIDER") != name:
+        pytest.skip("Set RESEARCHOS_LIVE_PROVIDER to opt into this network test.")
+    client = provider(Settings(provider=name))
+    assert client.generate("Return mode read.", Route).mode == "read"
