@@ -48,8 +48,11 @@ A successful run uses three tool calls and one or two model calls.
 
 ## Try it
 
+Run from the repository root in an activated virtual environment. The `reading` extra
+installs PyMuPDF. The core harness can run without it.
+
 ```sh
-python -m pip install pymupdf
+python -m pip install -c requirements.lock -e ".[reading]"
 python -m examples.reading.demo
 python -m examples.reading.demo --pdf paper.pdf --question "How was it evaluated?"
 ```

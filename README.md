@@ -18,6 +18,7 @@
 <p align="center">
   <a href="#quickstart">Quickstart</a> ·
   <a href="#how-it-works">How it works</a> ·
+  <a href="#deep-paper-understanding">PDF reading</a> ·
   <a href="#models">Models</a> ·
   <a href="#baselines">Baselines</a> ·
   <a href="examples/v1/README.md">Plugin guide</a>
@@ -60,14 +61,25 @@ The [controller](researchos/core/controller.py) exposes one Python entry point,
 The default budget allows **8 tool attempts**, **3 model calls** and **1 retry** for a transient tool failure.
 Routing counts toward the model budget. SQLite checkpoints let an interrupted run reuse completed work.
 
-> [!NOTE]
-> The core is ready to integrate with discovery, reading and comparison plugins.
-> This checkout includes [synthetic examples](examples/v1/fixtures.py) for all three.
-> The real paper catalog, PDF reader and comparison tools are still pending.
-
 To add a skill, start with the [plugin guide](examples/v1/README.md#team-plugin-contract)
 and [shared Python types](researchos/contracts.py). Each skill calls tools through
 `ctx.call()` and requests structured model responses through `ctx.generate()`.
+
+## Deep Paper Understanding
+
+The optional `reading` extra installs PyMuPDF for text extraction and page citations.
+From the repository root, activate your virtual environment and run the offline demo.
+
+```sh
+python -m pip install -c requirements.lock -e ".[reading]"
+python -m examples.reading.demo
+```
+
+The demo creates a two-page PDF, cites the result on page 2 and returns `insufficient`
+for a follow-up with no supporting evidence. It supplies its own one-paper catalog
+while the shared `paper()` tool is pending. The core and both baselines work without PyMuPDF.
+
+See the [reading guide](docs/evidence.md#try-it) to try a local PDF with your configured model.
 
 ## Models
 
@@ -101,9 +113,11 @@ and local generation model. Each has its own setup instructions and results dire
 
 ## Development
 
-Run the offline tests for the harness and both baselines from the repository root.
+Install the reading and test extras to include PDF extraction, retrieval and reading tests.
+Without PyMuPDF, pytest skips those modules.
 
 ```sh
+python -m pip install -c requirements.lock -e ".[reading,test]"
 python -m pytest -q
 ```
 
