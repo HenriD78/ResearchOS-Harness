@@ -9,3 +9,5 @@ __pycache__/
 *.egg-info/
 baseline 1/results/
 baseline 2/results/
+
+.env
