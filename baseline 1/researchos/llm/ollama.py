@@ -62,8 +62,9 @@ class Ollama:
             raise OllamaError(str(data["error"]))
         return data
 
-    def check_model(self) -> None:
-        name = self.config.model
+    def check_model(self, name: str | None = None) -> None:
+        if name is None:
+            name = self.config.model
         models = self._request("/api/tags").get("models")
         if not isinstance(models, list):
             raise OllamaError("Invalid model list from Ollama")
@@ -76,6 +77,15 @@ class Ollama:
                     raise OllamaError(f"Cloud model {name!r} is disabled. Choose a local model.")
                 return
         raise OllamaError(f"Model {name!r} unavailable. Use an exact local tag from 'ollama list'.")
+
+    def embed(self, model: str, inputs: list[str]) -> list[list[float]]:
+        data = self._request("/api/embed", {
+            "model": model, "input": inputs, "truncate": False,
+        })
+        vectors = data.get("embeddings")
+        if not isinstance(vectors, list) or len(vectors) != len(inputs):
+            raise OllamaError("Unexpected number of embeddings from Ollama")
+        return vectors
 
     def chat(self, prompt: str) -> Reply:
         config = self.config
