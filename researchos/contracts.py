@@ -91,6 +91,7 @@ class Event(Record):
     elapsed_ms: float = Field(default=0, ge=0)
     input_tokens: int | None = None
     output_tokens: int | None = None
+    path: str | None = None
 
 
 class ConversationMessage(Record):

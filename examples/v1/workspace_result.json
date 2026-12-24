@@ -1,0 +1,16 @@
+{
+  "session_id": "synthetic-workspace",
+  "status": "done",
+  "plan": {
+    "mode": "discover",
+    "question": "Save research notes",
+    "allowed_tools": ["search", "paper", "read", "write", "edit"]
+  },
+  "answer": {"markdown": "Saved notes/review.md."},
+  "events": [
+    {"step": 1, "kind": "planned", "outcome": "discover awaits /run."},
+    {"step": 2, "kind": "running", "outcome": "Approved."},
+    {"step": 3, "kind": "tool", "tool": "write", "path": "notes/review.md", "outcome": "ok"},
+    {"step": 4, "kind": "done", "outcome": "Completed."}
+  ]
+}

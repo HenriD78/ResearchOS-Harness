@@ -51,6 +51,14 @@ replay a changed operation. A completed run returns the recorded reply. A local
 session lock prevents concurrent approval from duplicating work. Only the writer
 repairs an incomplete final line. Invalid interior records stop recovery.
 
+A controller is bound to an existing research workspace. The canonical folder path
+identifies its private session directory. Every conversation can use the shared
+`read`, `write` and `edit` tools after plan approval. File mutations carry expected
+versions and persist their intent before atomic replacement. Recovery recognizes
+completed changes by their content hash. File locks coordinate concurrent conversations
+in the same workspace. File reads supply context and scientific claims still require
+verified paper evidence.
+
 ## Tests and limitations
 
 Offline tests exercise permissions, invalid output, budget accounting, approval,

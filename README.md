@@ -71,6 +71,12 @@ The JSONL store starts fresh. Existing SQLite files stay on disk. A legacy `data
 such as `study.db` selects the adjacent `study/` directory. Set `session_dir` to override it.
 See the [session examples](examples/v1/README.md#conversation-history).
 
+Select a research project folder with `build(workspace=Path(...))` or the
+`workspace_dir` configuration option. Its conversations share notes and reports
+through the core `read`, `write` and `edit` tools. Each project has its own session
+history. Try `python -m examples.v1.workspace_demo` for an offline example.
+See the [workspace tool contract](examples/v1/README.md#research-workspaces-and-file-tools).
+
 To add a skill, start with the [plugin guide](examples/v1/README.md#team-plugin-contract)
 and [shared Python types](researchos/contracts.py). Each skill calls tools through
 `ctx.call()` and requests structured model responses through `ctx.generate()`.

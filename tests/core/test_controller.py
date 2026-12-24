@@ -40,7 +40,8 @@ def test_comparison_approval_restart_and_idempotence(settings):
     planned = ctl.handle(COMPARE)
     assert planned.status == "planned"
     assert not attempts(planned)
-    assert planned.plan.allowed_tools == ["paper", "passages", "check_refs", "compare"]
+    assert planned.plan.allowed_tools == ["paper", "passages", "check_refs", "compare",
+                                          "read", "write", "edit"]
     assert ctl.handle(req("run", mode="read")).status == "needs_input"
     planned.plan.allowed_tools.append("search")
     assert "search" not in ctl.handle(RESUME).plan.allowed_tools

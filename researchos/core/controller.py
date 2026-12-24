@@ -24,7 +24,7 @@ class Controller:
     def handle(self, request: Request) -> Reply:
         sid = request.session_id
         try:
-            session = SessionManager(self.settings, sid)
+            session = SessionManager(self.settings, sid, self.registry.workspace)
             if request.action in ("trace", "resume"):
                 session.load()
                 return session.reply(transcript=request.action == "resume")
@@ -36,7 +36,6 @@ class Controller:
                 if request.question or request.mode or request.paper_ids:
                     raise Stop("Use /plan to change the request.", "needs_input")
                 if session.state.status in ("planned", "running"):
-                    session.close_interrupted_attempt()
                     return self._dispatch(session, request)
                 return session.reply()
         except Stop as exc:
@@ -57,15 +56,16 @@ class Controller:
             raise Stop("Missing or unreadable skill instructions.") from None
         return fingerprint({
             "settings": self.settings.model_dump(mode="json", exclude={"session_dir"}),
+            "workspace": self.registry.workspace.id,
             "versions": {k: v.version for k, v in self.registry.skills.items()},
             "instructions": instructions, "plan": plan.model_dump(mode="json"),
         })
 
     def _dispatch(self, session: SessionManager, request: Request) -> Reply:
-        execution = Execution(session, self.settings)
         state = session.state
         try:
             if request.action == "plan":
+                execution = Execution(session, self.settings)
                 def classify(prompt: str):
                     if len(prompt) > self.settings.context_budget * CHARS_PER_TOKEN:
                         raise Stop("Please shorten the question to fit the context budget.", "needs_input")
@@ -78,12 +78,15 @@ class Controller:
                 plan = state.plan
                 if state.signature != self._signature(plan):
                     raise Stop("Configuration or skill changed. Create a new plan.")
+                session.close_interrupted_attempt(recover_mutation=True)
+                execution = Execution(session, self.settings)
                 session.approve()
                 ctx = SkillContext(plan, self.registry, execution, self.provider)
                 skill = self.registry.skills[plan.mode]
                 answer = ctx.validate(skill.execute(plan.model_copy(deep=True), ctx))
                 session.end("done", "Completed.", answer)
         except Stop as exc:
+            session.close_interrupted_attempt()
             session.end(exc.status, str(exc), Answer(markdown=str(exc)))
         except SessionError:
             raise

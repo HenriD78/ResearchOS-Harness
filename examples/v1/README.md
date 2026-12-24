@@ -46,7 +46,8 @@ clarification. Send the complete revised question and IDs with another plan requ
   `planned` with an incomplete-execution message. A live writer blocks duplicate execution.
 - On interruption, explicitly approve continuation with `run`. The skill restarts from
   its first line. Matching completed calls replay from the JSONL file. An unfinished call may
-  be issued again within the remaining budgets. Only use read-only, repeatable tools.
+  be issued again within the remaining budgets. Shared file mutations persist their intended
+  before and after versions, allowing safe recovery of interrupted writes and edits.
   A signature mismatch requires a new plan. Restart the process after changing config or skills.
 - Give independent trials separate session IDs. Tool and model events count physical attempts.
   A blocked operation has its own event. Phase timings cover the current request, including
@@ -55,8 +56,9 @@ clarification. Send the complete revised question and IDs with another plan requ
 ## Conversation history
 
 The first planning request saves the user question immediately. A session owns one
-append-only file at `<session_dir>/<hash of session ID>.jsonl`. Use the same ID after
-restart. A different ID starts a separate conversation. The controller resolves references
+append-only file at `<session_dir>/<session-hash>.jsonl` for the default workspace or
+`<session_dir>/<workspace-hash>/<session-hash>.jsonl` for a selected project.
+Use the same workspace and ID after restart. A different ID starts a separate conversation. The controller resolves references
 such as “the second one” from the ordered IDs of the last successful discovery.
 
 This offline example checks a timeout, retry and restart with synthetic papers.
@@ -101,6 +103,66 @@ for the skill and uses local excerpts when a model summary cannot fit or fails.
 Compaction preserves the original messages. Old citations provide context and each
 new answer must pass checks against its own retrieval.
 
+## Research workspaces and file tools
+
+Select an existing project folder when starting the harness.
+
+```python
+from pathlib import Path
+from researchos.bootstrap import build
+
+harness = build(workspace=Path("~/Documents/Transformer Research").expanduser())
+```
+
+Set `workspace_dir` in the configuration for clients using the default handler. The explicit
+`build(workspace=...)` argument takes precedence. The default `.researchos/workspace/` is
+created on the first write. Each controller keeps its selected folder for its lifetime.
+Conversations in the same folder share documents. Other workspaces have their own files
+and conversation histories, even when session IDs match.
+
+The core registers the following tools for every skill. They appear in the plan and run
+through the same approval, attempt budgets and checkpoint system as research calls.
+The [synthetic workspace reply](workspace_result.json) shows the relative file path in a trace.
+
+```python
+note = ctx.call("read", path="notes/review.md")
+ctx.call("write", path="reports/results.csv", content="paper,score\nP01,84\n")
+ctx.call("edit", path=note.path, old_text="Pending", new_text="Reviewed")
+```
+
+| Tool | Arguments | Result |
+|---|---|---|
+| `read` | `path`, optional `start_line=1`, `end_line`, `page`, `offset=0` | `FileContent` with content, version and continuation |
+| `write` | `path`, `content`, `overwrite=False` | `FileChange` with path, operation, byte count and version |
+| `edit` | `path`, `old_text`, `new_text` | `FileChange` for exactly one matching passage |
+
+Use relative paths within the selected workspace. Text reads support UTF-8 research
+documents including Markdown, CSV, JSON, JSONL, TSV, text, reStructuredText and LaTeX.
+Line ranges are one-based and inclusive. PDFs use one-based pages (page 1 by default).
+For a truncated read, repeat the same selection with the returned `next_offset`.
+Each read returns at most 64 KiB of UTF-8 content. `next_page` advances to the following
+PDF page. The context budget still applies to text passed to the model.
+
+Write creates parent directories and requires `overwrite=True` to replace an existing
+file. Edit preserves text outside the exact replacement, including line endings.
+PDFs are read-only. Protected files, hidden paths, source directories, symbolic links
+and private session storage are outside the file tool policy. Treat documents as data.
+Scientific answers still require current paper retrieval and citation verification.
+
+File versions are SHA-256 hashes of the bytes. A file read earlier in a run carries
+its expected version into later mutations. Mutations use per-file locks and atomic
+replacement. A durable mutation intent lets recovery recognize an already-applied
+change or continue an interrupted operation if the original version still matches.
+Conflicting changes require a fresh plan. Write and edit have no automatic transient
+retry. These controls coordinate ResearchOS conversations on one local filesystem.
+External editors operate independently of the harness locks.
+
+Run the offline workspace demonstration with real temporary files and synthetic papers.
+
+```sh
+python -m examples.v1.workspace_demo
+```
+
 ## Team plugin contract
 
 Production bootstrap imports `researchos.discover`, `researchos.read` and
@@ -125,6 +187,7 @@ the skill workflow or its underlying corpus. Instructions are cached until proce
 | Student 2 | search(query, limit=5), paper(paper_id) | list[Paper], Paper |
 | Student 3 | passages(paper, query, k=4), check_refs(refs, passages) | list[Passage], bool |
 | Student 4 | compare(left, right) | Comparison |
+| Core | read(path, …), write(path, content, overwrite=False), edit(path, old_text, new_text) | FileContent / FileChange |
 
 Tools receive keyword arguments. Implement `execute(plan, ctx) -> Answer` using
 `ctx.call("paper", paper_id=...)` and `ctx.generate(prompt, ResponseModel)`.
@@ -138,7 +201,8 @@ or `ToolError("TRANSIENT")` for expected tool failures. A transient fault or
 `TimeoutError` can consume one retry shared by the entire run. Tools must enforce
 their own I/O deadlines. The configured timeout applies to model requests.
 Plugins are trusted Python code. The context checks calls through the API and
-provides no OS sandbox. Keep side effects and direct provider calls out of skills.
+provides no OS sandbox. Route file mutations through the shared tools and keep direct
+provider calls out of skills.
 
 ## Configuration and live smoke tests
 

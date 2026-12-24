@@ -3,12 +3,14 @@
 from collections.abc import Iterable
 from functools import cache
 from importlib import import_module
+from pathlib import Path
 
 from .contracts import Plugin, Reply, Request
 from .core.config import Settings
 from .core.controller import Controller
 from .core.providers.base import ModelProvider, provider
 from .core.registry import PERMISSIONS, Registry
+from .core.workspace import Workspace
 
 
 def _installed():
@@ -24,9 +26,13 @@ def _installed():
 
 
 def build(settings: Settings | None = None, *, plugins: Iterable[Plugin] | None = None,
-          model: ModelProvider | None = None) -> Controller:
+          model: ModelProvider | None = None, workspace: Path | str | None = None) -> Controller:
     settings = settings or Settings.load()
-    return Controller(settings, Registry(_installed() if plugins is None else plugins),
+    if workspace is not None:
+        settings = settings.model_copy(update={"workspace_dir": Path(workspace)})
+    folder = Workspace(settings, explicit=workspace is not None)
+    settings = settings.model_copy(update={"workspace_dir": folder.root, "session_dir": folder.session_dir})
+    return Controller(settings, Registry(_installed() if plugins is None else plugins, folder),
                       model if model is not None else provider(settings))
 
 

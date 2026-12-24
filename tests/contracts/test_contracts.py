@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from researchos.contracts import Finding, Passage, Reply, Request
+from researchos.contracts import Event, Finding, Passage, Reply, Request
 
 
 def test_v1_defaults_and_round_trip():
@@ -27,6 +27,15 @@ def test_bad_request(data):
 def test_one_based_pages():
     with pytest.raises(ValidationError):
         Passage(id="a", paper_id="P01", page=0, text="Evidence")
+
+
+def test_file_event_round_trip():
+    event = Event(step=1, kind="tool", outcome="ok", tool="edit", path="notes/review.md")
+    assert Event.model_validate_json(event.model_dump_json()) == event
+    assert Event(step=1, kind="tool", outcome="ok", tool="paper").path is None
+    reply = Reply.model_validate_json(Path("examples/v1/workspace_result.json").read_bytes(), strict=True)
+    assert reply.events[2].path == event.path
+    assert Reply.model_validate_json(reply.model_dump_json(), strict=True) == reply
 
 
 def test_resume_fixture_and_transcript_contract():

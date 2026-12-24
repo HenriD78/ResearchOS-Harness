@@ -10,7 +10,7 @@ from researchos.contracts import MissingDependencyError, ToolError
 from .config import Settings
 from .events import Stop
 from .providers.base import ProviderError, usage
-from .sessions import SessionManager, fingerprint
+from .sessions import SessionError, SessionManager, fingerprint
 
 
 class Execution:
@@ -27,11 +27,12 @@ class Execution:
         if self.position < len(self.saved):
             raise Stop("Execution sequence changed. Create a new plan.")
 
-    def invoke(self, name: str | None, inputs: dict, result: TypeAdapter, operation, *, routing=False):
+    def invoke(self, name: str | None, inputs: dict, result: TypeAdapter, operation, *, routing=False,
+               path: str | None = None):
         if self.failure:
             raise self.failure
         try:
-            return self._invoke(name, inputs, result, operation, "routing" if routing else "skill")
+            return self._invoke(name, inputs, result, operation, "routing" if routing else "skill", path)
         except Stop as exc:
             self.failure = exc
             raise
@@ -49,7 +50,7 @@ class Execution:
         except Stop:
             return None
 
-    def _invoke(self, name, inputs, result, operation, purpose):
+    def _invoke(self, name, inputs, result, operation, purpose, path=None):
         kind = "tool" if name else "model"
         position = 0
         if purpose == "skill":
@@ -66,7 +67,7 @@ class Execution:
             # before the terminal reply was saved. Never repeat a permanent fault.
             previous = saved.event
             if previous.outcome != "interrupted" and not (
-                name and previous.outcome in ("timeout", "transient")
+                name and name not in ("write", "edit") and previous.outcome in ("timeout", "transient")
             ):
                 raise Stop(f"Previous {name or 'model'} attempt failed. Create a new plan.")
 
@@ -81,7 +82,7 @@ class Execution:
             elif len(attempts) >= self.settings.max_model_calls:
                 raise Stop("Model call budget exhausted.")
 
-            event = self.session.start(position, signature, kind, name, purpose)
+            event = self.session.start(position, signature, kind, name, purpose, path)
             start = perf_counter()
             usage.set((None, None))
             retry = False
@@ -98,6 +99,7 @@ class Execution:
                     code = "FAILED"
                 outcome = code.lower()
                 retry = bool(name and code in ("TIMEOUT", "TRANSIENT")
+                             and name not in ("write", "edit")
                              and retries < self.settings.max_retries)
                 status = {"NOT_FOUND": "needs_input", "NO_TEXT": "insufficient",
                           "INSUFFICIENT": "insufficient"}.get(code, "error")
@@ -108,6 +110,10 @@ class Execution:
                 outcome, failure = "provider_error", Stop(str(exc))
             except ValidationError:
                 outcome, failure = "invalid_output", Stop(f"Invalid {name or 'model'} response.")
+            except SessionError:
+                raise
+            except Stop as exc:
+                outcome, failure = "failed", exc
             except Exception:
                 outcome, failure = "failed", Stop(f"{name or 'Model'} failed.")
             tokens_in, tokens_out = usage.get()

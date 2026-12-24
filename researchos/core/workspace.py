@@ -1,0 +1,133 @@
+"""Filesystem boundary shared by all conversations in a research workspace."""
+
+import hashlib
+import os
+import stat
+import unicodedata
+from contextlib import contextmanager
+from pathlib import Path, PureWindowsPath
+from tempfile import NamedTemporaryFile
+
+from .config import Settings
+from .events import Stop
+
+DEFAULT_WORKSPACE = Path(".researchos/workspace")
+TEXT_SUFFIXES = {".txt", ".md", ".markdown", ".csv", ".tsv", ".json", ".jsonl", ".rst", ".tex"}
+PROTECTED_NAMES = {"agents.md", "skill.md", "config.json", "credentials.json", "secrets.json",
+                   "credentials.txt", "secrets.txt", "api_keys.txt"}
+PROTECTED_DIRS = {"researchos", "__pycache__", "tests", "build", "dist"}
+READ_LIMIT = 64 * 1024
+
+
+def digest(data: bytes | None) -> str | None:
+    return hashlib.sha256(data).hexdigest() if data is not None else None
+
+
+class Workspace:
+    def __init__(self, settings: Settings, *, explicit=False):
+        self.root = settings.workspace_dir.expanduser().resolve()
+        self.is_default = self.root == DEFAULT_WORKSPACE.resolve()
+        if (explicit or not self.is_default) and not self.root.is_dir():
+            raise ValueError("Select an existing research workspace directory.")
+        if self.root.exists() and not self.root.is_dir():
+            raise ValueError("Workspace must be a directory.")
+        self.id = hashlib.sha256(os.fsencode(self.root)).hexdigest()
+        self.session_dir = settings.session_dir.expanduser().resolve()
+        if self.root.is_relative_to(self.session_dir):
+            raise ValueError("Workspace must be outside private session storage.")
+
+    def relative(self, path: str, *, writing=False) -> str:
+        # Reject Windows absolute paths too, even on Unix.
+        parts = path.split("/")
+        if (Path(path).is_absolute() or PureWindowsPath(path).drive or "\\" in path
+                or any(not part or part.startswith(".") or part.casefold() in PROTECTED_DIRS
+                       or "\x00" in part or ":" in part for part in parts)):
+            raise Stop("File path must stay inside the research workspace.")
+        candidate = self.root.joinpath(*parts)
+        suffix = candidate.suffix.lower()
+        if candidate.name.casefold() in PROTECTED_NAMES or suffix not in TEXT_SUFFIXES | {".pdf"}:
+            raise Stop("File type or location is protected.")
+        if writing and suffix == ".pdf":
+            raise Stop("PDF files are read-only.")
+        if candidate.is_relative_to(self.session_dir):
+            raise Stop("Private session storage is protected.")
+        return candidate.relative_to(self.root).as_posix()
+
+    def path(self, relative: str, *, writing=False) -> Path:
+        relative = self.relative(relative, writing=writing)
+        if self.root.is_symlink() or self.root.resolve() != self.root:
+            raise Stop("Workspace location changed.")
+        target = self.root
+        for part in Path(relative).parts:
+            target = target / part
+            if target.is_symlink():
+                raise Stop("Symbolic links are outside the file tool policy.")
+        if not target.resolve().is_relative_to(self.root):
+            raise Stop("File path must stay inside the research workspace.")
+        if target.exists():
+            info = target.stat()
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise Stop("Only ordinary research files are supported.")
+        return target
+
+    def snapshot(self, relative: str, *, writing=False) -> bytes | None:
+        target = self.path(relative, writing=writing)
+        try:
+            return target.read_bytes()
+        except FileNotFoundError:
+            return None
+        except OSError:
+            raise Stop("Cannot read the workspace file.") from None
+
+    @contextmanager
+    def lock(self, relative: str):
+        """One lock per path, across controllers and sessions sharing this folder."""
+        if self.root.resolve() != self.root:
+            raise Stop("Workspace location changed.")
+        self.root.mkdir(parents=True, exist_ok=True)
+        directory = self.root / ".researchos-locks"
+        if directory.is_symlink() or self.root.resolve() != self.root:
+            raise Stop("Workspace location changed.")
+        directory.mkdir(mode=0o700, exist_ok=True)
+        # Case and Unicode aliases on local filesystems share the same lock.
+        key = hashlib.sha256(unicodedata.normalize("NFC", relative).casefold().encode()).hexdigest()
+        path = directory / (key + ".lock")
+        if path.is_symlink():
+            raise Stop("Invalid workspace lock.")
+        with path.open("a+b") as lock:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    lock.seek(0)
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                raise Stop("Workspace file is busy. Create a new plan.") from None
+            yield
+
+    def commit(self, relative: str, data: bytes, before: str | None):
+        target = self.path(relative, writing=True)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = None
+        try:
+            with NamedTemporaryFile(dir=target.parent, prefix=".researchos-", delete=False) as stream:
+                temporary = Path(stream.name)
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+            if digest(self.snapshot(relative, writing=True)) != before:
+                raise Stop("Workspace file changed. Create a new plan.")
+            os.replace(temporary, target)
+            if os.name != "nt":
+                fd = os.open(target.parent, os.O_RDONLY)
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+        except OSError:
+            raise Stop("Could not commit the workspace file.") from None
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)

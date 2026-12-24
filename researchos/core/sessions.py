@@ -17,9 +17,11 @@ from researchos.contracts import Answer, ConversationMessage, Event, Plan, Reply
 from .config import Settings
 from .events import Stop
 from .session_entries import (
-    ENTRY, Approval, Blocked, Compaction, Entry, Header, Message, ModelChange,
+    ENTRY, Approval, Blocked, Compaction, Entry, FileMutation, Header, Message, ModelChange,
     OperationEnd, OperationStart, RunEnd,
 )
+from .tools.types import MutationIntent
+from .workspace import Workspace, digest
 
 
 def fingerprint(data) -> str:
@@ -40,6 +42,7 @@ class Checkpoint:
     signature: str
     event: Event
     result: JsonValue = None
+    intent: MutationIntent | None = None
 
 
 @dataclass
@@ -120,6 +123,13 @@ class SessionState:
         if isinstance(entry, OperationEnd):
             self._finish(entry)
             return
+        if isinstance(entry, FileMutation):
+            require(self.pending is not None and self.pending.position == entry.position)
+            require(self.pending.event.tool in ("write", "edit"))
+            checkpoint = self.checkpoints[entry.position - 1]
+            require(checkpoint.intent is None and entry.intent.result.path == self.pending.event.path)
+            checkpoint.intent = entry.intent
+            return
 
         event = entry.event
         require(event is not None and event.step == len(self.events) + 1)
@@ -164,6 +174,7 @@ class SessionState:
             else:
                 previous = self.checkpoints[entry.position - 1]
                 require(previous.signature == entry.signature and previous.result is None)
+                checkpoint.intent = previous.intent
                 self.checkpoints[entry.position - 1] = checkpoint
         else:
             require(entry.position == 0 and event.kind == "model")
@@ -174,11 +185,14 @@ class SessionState:
     def _finish(self, entry: OperationEnd):
         require(self.pending is not None and self.pending.position == entry.position)
         start, end = self.pending.event, entry.event
-        require((start.step, start.kind, start.tool) == (end.step, end.kind, end.tool))
+        require((start.step, start.kind, start.tool, start.path) ==
+                (end.step, end.kind, end.tool, end.path))
         require(end.outcome != "started")
         require((entry.result is not None) == (entry.position > 0 and end.outcome == "ok"))
         if entry.position:
             checkpoint = self.checkpoints[entry.position - 1]
+            if checkpoint.intent is not None and end.outcome == "ok":
+                require(entry.result == checkpoint.intent.result.model_dump(mode="json"))
             checkpoint.event = end
             checkpoint.result = entry.result
         self.events[end.step - 1] = end
@@ -186,11 +200,15 @@ class SessionState:
 
 
 class SessionManager:
-    def __init__(self, settings: Settings, session_id: str):
+    def __init__(self, settings: Settings, session_id: str, workspace: Workspace | None = None):
         self.started = perf_counter()
         self.settings = settings
         self.id = session_id
-        self.path = settings.session_dir.resolve() / f"{fingerprint(session_id)}.jsonl"
+        self.workspace = workspace or Workspace(settings)
+        directory = settings.session_dir.resolve()
+        if not self.workspace.is_default:
+            directory = directory / self.workspace.id
+        self.path = directory / f"{fingerprint(session_id)}.jsonl"
         self.state = SessionState()
         self._last_id = None
         self._writing = False
@@ -240,6 +258,8 @@ class SessionManager:
                 if index == 0:
                     header = Header.model_validate_json(line, strict=True)
                     require(header.id == self.id)
+                    require(header.workspace_id == self.workspace.id
+                            or (header.workspace_id is None and self.workspace.is_default))
                 else:
                     entry = ENTRY.validate_json(line, strict=True)
                     require(entry.parentId == self._last_id and entry.id not in seen)
@@ -282,7 +302,7 @@ class SessionManager:
     def begin(self, request: Request):
         if not self.path.exists() or self.path.stat().st_size == 0:
             self._write(Header(type="session", version=1, id=self.id, timestamp=datetime.now(UTC),
-                               cwd=str(Path.cwd())))
+                               cwd=str(Path.cwd()), workspace_id=self.workspace.id))
         self._append("message", role="user", runId=None, content=request.question,
                      paper_ids=request.paper_ids, mode=request.mode)
         settings = self.settings
@@ -313,23 +333,40 @@ class SessionManager:
         self._append("run_end", event=self._event(status, message), answer=answer,
                      selected=selected, ranked=ranked)
 
-    def blocked(self, tool: str, message: str):
+    def blocked(self, tool: str, message: str, path: str | None = None):
         self._append("blocked", event=Event(step=len(self.state.events) + 1, kind="blocked",
-                                            tool=tool, outcome=message))
+                                            tool=tool, outcome=message, path=path))
 
-    def start(self, position: int, signature: str, kind: str, tool: str | None, purpose: str) -> Event:
-        event = Event(step=len(self.state.events) + 1, kind=kind, tool=tool, outcome="started")
+    def start(self, position: int, signature: str, kind: str, tool: str | None, purpose: str,
+              path: str | None = None) -> Event:
+        event = Event(step=len(self.state.events) + 1, kind=kind, tool=tool, outcome="started", path=path)
         self._append("operation_start", event=event, position=position, purpose=purpose, signature=signature)
         return event
 
     def finish(self, event: Event, position: int, result: JsonValue):
         self._append("operation_end", event=event, position=position, result=result)
 
-    def close_interrupted_attempt(self):
+    def mutation_intent(self, intent: MutationIntent):
+        self._append("file_mutation", position=self.state.pending.position, intent=intent)
+
+    def close_interrupted_attempt(self, *, recover_mutation=False):
         # Only a new writer holding the session lock can establish that the
         # previous process left an attempt unfinished.
         pending = self.state.pending
         if pending:
+            if recover_mutation and pending.position and pending.event.tool in ("write", "edit"):
+                intent = self.state.checkpoints[pending.position - 1].intent
+                if intent is not None:
+                    try:
+                        with self.workspace.lock(intent.result.path):
+                            current = self.workspace.snapshot(intent.result.path, writing=True)
+                            if digest(current) == intent.result.version:
+                                self.finish(pending.event.model_copy(update={"outcome": "ok"}),
+                                            pending.position, intent.result.model_dump(mode="json"))
+                                return
+                    except (Stop, OSError):
+                        # The next authorized call will report the conflict or access error.
+                        pass
             event = pending.event.model_copy(update={"outcome": "interrupted"})
             self.finish(event, pending.position, None)
 

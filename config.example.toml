@@ -4,6 +4,7 @@ ollama_model = "qwen3.5:4b"
 ollama_port = 11434
 gemini_model = "gemini-3.5-flash-lite"
 session_dir = ".researchos/sessions"
+workspace_dir = ".researchos/workspace"
 context_budget = 8000
 history_budget = 1000
 keep_recent_tokens = 600

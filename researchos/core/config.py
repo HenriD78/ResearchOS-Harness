@@ -13,6 +13,7 @@ class Settings(Record):
     ollama_port: int = Field(default=11434, ge=1, le=65535)
     gemini_model: Identifier = "gemini-3.5-flash-lite"
     session_dir: Path = Path(".researchos/sessions")
+    workspace_dir: Path = Path(".researchos/workspace")
     context_budget: int = Field(default=8000, gt=0)
     history_budget: int = Field(default=1000, gt=0)
     keep_recent_tokens: int = Field(default=600, gt=0)

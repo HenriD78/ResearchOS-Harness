@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import AwareDatetime, Field, JsonValue, TypeAdapter
 
 from researchos.contracts import Answer, Event, Identifier, Mode, Plan, Record
+from .tools.types import MutationIntent
 
 
 class Header(Record):
@@ -13,6 +14,7 @@ class Header(Record):
     id: Identifier
     timestamp: AwareDatetime
     cwd: str
+    workspace_id: str | None = None
 
 
 class Entry(Record):
@@ -64,6 +66,12 @@ class OperationEnd(Entry):
     result: JsonValue = None
 
 
+class FileMutation(Entry):
+    type: Literal["file_mutation"]
+    position: int = Field(ge=1)
+    intent: MutationIntent
+
+
 class Blocked(Entry):
     type: Literal["blocked"]
     event: Event
@@ -85,6 +93,6 @@ class RunEnd(Entry):
 
 
 ENTRY = TypeAdapter(Annotated[
-    Message | ModelChange | Approval | OperationStart | OperationEnd | Blocked | Compaction | RunEnd,
+    Message | ModelChange | Approval | OperationStart | OperationEnd | FileMutation | Blocked | Compaction | RunEnd,
     Field(discriminator="type"),
 ])
