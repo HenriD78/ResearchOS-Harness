@@ -14,7 +14,7 @@ from .fixtures import HERE, plugins
 def main():
     request = Request.model_validate_json((HERE / "request.json").read_text())
     with TemporaryDirectory() as root:
-        harness = build(Settings(database=Path(root) / "demo.db"), plugins=plugins())
+        harness = build(Settings(session_dir=Path(root)), plugins=plugins())
         for req in (request, Request(session_id=request.session_id, action="run")):
             reply = harness.handle(req)
             print(json.dumps(reply.model_dump(mode="json", exclude_none=True), indent=2))

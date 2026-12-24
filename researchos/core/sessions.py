@@ -1,150 +1,351 @@
-"""Short SQLite transactions. No transaction spans model or plugin code."""
+"""One append-only message chain per session, with a single local writer."""
 
 import hashlib
 import json
 import os
-import sqlite3
 from contextlib import contextmanager
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from time import perf_counter
+from uuid import uuid4
 
-from researchos.contracts import Answer, Event, Plan, Reply
+from pydantic import JsonValue, ValidationError
 
+from researchos.contracts import Answer, ConversationMessage, Event, Plan, Reply, Request
+
+from .config import Settings
 from .events import Stop
-
-DDL = """
-CREATE TABLE IF NOT EXISTS sessions (
-    id TEXT PRIMARY KEY, selected TEXT
-);
-CREATE TABLE IF NOT EXISTS plans (
-    id INTEGER PRIMARY KEY, session TEXT NOT NULL REFERENCES sessions(id),
-    state TEXT NOT NULL, plan TEXT, signature TEXT, answer TEXT
-);
-CREATE INDEX IF NOT EXISTS history ON plans(session, id);
-CREATE TABLE IF NOT EXISTS events (
-    plan INTEGER NOT NULL REFERENCES plans(id), step INTEGER NOT NULL,
-    event TEXT NOT NULL, PRIMARY KEY(plan, step)
-);
-CREATE TABLE IF NOT EXISTS checkpoints (
-    plan INTEGER NOT NULL REFERENCES plans(id), position INTEGER NOT NULL,
-    signature TEXT NOT NULL, result TEXT, PRIMARY KEY(plan, position)
-);
-"""
+from .session_entries import (
+    ENTRY, Approval, Blocked, Compaction, Entry, Header, Message, ModelChange,
+    OperationEnd, OperationStart, RunEnd,
+)
 
 
 def fingerprint(data) -> str:
     return hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
-@contextmanager
-def ownership(database: Path, session_id: str):
-    """A local, nonblocking session lock released by the OS even after a crash."""
-    path = database.with_name(f"{database.name}.{fingerprint(session_id)}.lock")
-    with path.open("a+b") as lock:
-        try:
-            if os.name == "nt":
-                import msvcrt
-                lock.seek(0)
-                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+class SessionError(Exception):
+    """The log could not be read or committed. Stop without appending an error to it."""
+
+
+def require(condition: bool):
+    if not condition:
+        raise SessionError("Invalid session record.")
+
+
+@dataclass
+class Checkpoint:
+    signature: str
+    event: Event
+    result: JsonValue = None
+
+
+@dataclass
+class SessionState:
+    """Fold entries into a visible transcript, model history and the latest task."""
+
+    messages: list[ConversationMessage] = field(default_factory=list)
+    dialogue: list[ConversationMessage] = field(default_factory=list)
+    summary: str = ""
+    model: tuple[str, str, int] | None = None
+    selected: str | None = None
+    ranked: list[str] = field(default_factory=list)
+    plan_id: str | None = None
+    run_id: str | None = None
+    status: str = "empty"
+    plan: Plan | None = None
+    signature: str | None = None
+    answer: Answer | None = None
+    events: list[Event] = field(default_factory=list)
+    checkpoints: list[Checkpoint] = field(default_factory=list)
+    pending: OperationStart | None = None
+    compaction_attempted: bool = False
+
+    def selections(self, status: str, answer: Answer) -> tuple[str | None, list[str]]:
+        if status == "done":
+            require(self.status == "running" and self.plan is not None)
+            if self.plan.mode == "read":
+                require(len(self.plan.paper_ids) == 1)
+                return self.plan.paper_ids[0], self.ranked
+            if self.plan.mode == "discover":
+                return self.selected, answer.paper_ids
+        return self.selected, self.ranked
+
+    def _begin(self, entry: Message):
+        require(entry.planId == entry.id and entry.runId is None)
+        require(entry.event is None and entry.plan is None and entry.signature is None)
+        self.plan_id = entry.id
+        self.run_id = None
+        self.status = "planning"
+        self.plan = None
+        self.signature = None
+        self.answer = None
+        self.pending = None
+        self.events.clear()
+        self.checkpoints.clear()
+        self.compaction_attempted = False
+        message = ConversationMessage(id=entry.id, timestamp=entry.timestamp, role="user",
+                                      content=entry.content, paper_ids=entry.paper_ids)
+        self.messages.append(message)
+        self.dialogue.append(message)
+
+    def apply(self, entry: Entry):
+        if isinstance(entry, Message) and entry.role == "user":
+            self._begin(entry)
+            return
+        require(self.plan_id is not None and entry.planId == self.plan_id)
+        if isinstance(entry, Approval):
+            require(self.status in ("planned", "running") and entry.runId is not None)
+            require(self.run_id in (None, entry.runId) and entry.event.kind == "running")
+            require(self.pending is None)
+            self.run_id = entry.runId
+            self.status = "running"
+            self.messages.append(ConversationMessage(
+                id=entry.id, timestamp=entry.timestamp, role="user", content="/run"))
+        require(entry.runId == self.run_id)
+        if isinstance(entry, ModelChange):
+            require(self.status == "planning")
+            self.model = (entry.provider, entry.model, entry.max_tokens)
+            return
+        if isinstance(entry, Compaction):
+            require(self.status == "running" and self.pending is None)
+            boundary = next((i for i, msg in enumerate(self.dialogue)
+                             if msg.id == entry.firstKeptEntryId and msg.role == "user"), None)
+            require(boundary is not None and boundary > 0)
+            self.summary = entry.summary
+            self.dialogue = self.dialogue[boundary:]
+            return
+        if isinstance(entry, OperationEnd):
+            self._finish(entry)
+            return
+
+        event = entry.event
+        require(event is not None and event.step == len(self.events) + 1)
+        if isinstance(entry, Message):
+            require(self.status == "planning" and event.kind == "planned")
+            require(self.pending is None)
+            require(entry.plan is not None and entry.signature is not None)
+            require(entry.paper_ids == entry.plan.paper_ids and entry.mode == entry.plan.mode)
+            self.status = "planned"
+            self.plan, self.signature = entry.plan, entry.signature
+            self.messages.append(ConversationMessage(
+                id=entry.id, timestamp=entry.timestamp, role="assistant",
+                content=entry.content, paper_ids=entry.paper_ids))
+        elif isinstance(entry, OperationStart):
+            self._start(entry)
+        elif isinstance(entry, Blocked):
+            require(self.status == "running" and event.kind == "blocked")
+        elif isinstance(entry, RunEnd):
+            require(self.status in ("planning", "planned", "running"))
+            require(event.kind in ("done", "insufficient", "needs_input", "error"))
+            require(self.pending is None)
+            self.selected, self.ranked = self.selections(event.kind, entry.answer)
+            require((entry.selected, entry.ranked) == (self.selected, self.ranked))
+            self.status, self.answer = event.kind, entry.answer
+            message = ConversationMessage(
+                id=entry.id, timestamp=entry.timestamp, role="assistant",
+                content=entry.answer.markdown, paper_ids=entry.answer.paper_ids, refs=entry.answer.refs)
+            self.messages.append(message)
+            self.dialogue.append(message)
+        self.events.append(event)
+
+    def _start(self, entry: OperationStart):
+        event = entry.event
+        require(self.pending is None and event.outcome == "started")
+        require(event.kind == ("tool" if event.tool else "model"))
+        require(self.status == ("planning" if entry.purpose == "routing" else "running"))
+        if entry.purpose == "skill":
+            require(1 <= entry.position <= len(self.checkpoints) + 1)
+            checkpoint = Checkpoint(entry.signature, event)
+            if entry.position == len(self.checkpoints) + 1:
+                self.checkpoints.append(checkpoint)
             else:
-                import fcntl
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            raise Stop("Session busy. Inspect the trace or try again later.") from None
-        yield
+                previous = self.checkpoints[entry.position - 1]
+                require(previous.signature == entry.signature and previous.result is None)
+                self.checkpoints[entry.position - 1] = checkpoint
+        else:
+            require(entry.position == 0 and event.kind == "model")
+            if entry.purpose == "compaction":
+                self.compaction_attempted = True
+        self.pending = entry
+
+    def _finish(self, entry: OperationEnd):
+        require(self.pending is not None and self.pending.position == entry.position)
+        start, end = self.pending.event, entry.event
+        require((start.step, start.kind, start.tool) == (end.step, end.kind, end.tool))
+        require(end.outcome != "started")
+        require((entry.result is not None) == (entry.position > 0 and end.outcome == "ok"))
+        if entry.position:
+            checkpoint = self.checkpoints[entry.position - 1]
+            checkpoint.event = end
+            checkpoint.result = entry.result
+        self.events[end.step - 1] = end
+        self.pending = None
 
 
-def initialize(database: Path):
-    database.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(database)
-    try:
-        db.executescript(DDL)
-    finally:
-        db.close()
-
-
-class Session:
-    def __init__(self, db: sqlite3.Connection, session_id: str):
+class SessionManager:
+    def __init__(self, settings: Settings, session_id: str):
         self.started = perf_counter()
-        self.db = db
+        self.settings = settings
         self.id = session_id
-        self.db.row_factory = sqlite3.Row
-        self.db.execute("PRAGMA foreign_keys=ON")
+        self.path = settings.session_dir.resolve() / f"{fingerprint(session_id)}.jsonl"
+        self.state = SessionState()
+        self._last_id = None
+        self._writing = False
+
+    @contextmanager
+    def writer(self):
+        """Serialize planning and execution. Readers can observe committed progress."""
+        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with self.path.with_suffix(".lock").open("a+b") as lock:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    lock.seek(0)
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                raise Stop("Session busy. Inspect the trace or try again later.") from None
+            self._writing = True
+            try:
+                self.load()
+                yield
+            finally:
+                self._writing = False
 
     def load(self):
-        row = self.db.execute(
-            "SELECT * FROM plans WHERE session=? ORDER BY id DESC LIMIT 1", (self.id,)
-        ).fetchone()
-        if not row:
-            raise Stop("Create a plan first.", "needs_input")
-        self.revision = row["id"]
-        self.state = row["state"]
-        self.plan = Plan.model_validate_json(row["plan"]) if row["plan"] else None
-        self.signature = row["signature"]
-        self.answer = Answer.model_validate_json(row["answer"]) if row["answer"] else None
-        self.events = [Event.model_validate_json(r[0]) for r in self.db.execute(
-            "SELECT event FROM events WHERE plan=? ORDER BY step", (self.revision,)
-        )]
+        self.state = SessionState()
+        self._last_id = None
+        try:
+            stream = self.path.open("r+b" if self._writing else "rb")
+        except FileNotFoundError:
+            return
+        seen = set()
+        with stream:
+            for index, line in enumerate(stream):
+                unterminated = not line.endswith(b"\n")
+                if unterminated:
+                    # Preserve a complete result even if the last newline was lost.
+                    try:
+                        json.loads(line)
+                    except (json.JSONDecodeError, UnicodeDecodeError):
+                        if self._writing:
+                            stream.truncate(stream.tell() - len(line))
+                            os.fsync(stream.fileno())
+                        break
+                if index == 0:
+                    header = Header.model_validate_json(line, strict=True)
+                    require(header.id == self.id)
+                else:
+                    entry = ENTRY.validate_json(line, strict=True)
+                    require(entry.parentId == self._last_id and entry.id not in seen)
+                    self.state.apply(entry)
+                    seen.add(entry.id)
+                    self._last_id = entry.id
+                if unterminated and self._writing:
+                    stream.seek(0, os.SEEK_END)
+                    stream.write(b"\n")
+                    stream.flush()
+                    os.fsync(stream.fileno())
 
-    def begin(self) -> str | None:
-        with self.db:
-            self.db.execute("INSERT OR IGNORE INTO sessions(id) VALUES (?)", (self.id,))
-            self.db.execute("INSERT INTO plans(session,state) VALUES (?, 'planning')", (self.id,))
-        self.load()
-        return self.db.execute("SELECT selected FROM sessions WHERE id=?", (self.id,)).fetchone()[0]
+    def _write(self, record: Header | Entry):
+        require(self._writing)
+        try:
+            data = (record.model_dump_json() + "\n").encode()
+            with self.path.open("ab") as stream:
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+        except OSError as exc:
+            raise SessionError("Session write failed.") from exc
 
-    def _record(self, event: Event):
-        self.db.execute("INSERT OR REPLACE INTO events VALUES (?,?,?)",
-                        (self.revision, event.step, event.model_dump_json()))
-        if event.step > len(self.events):
-            self.events.append(event)
-        else:
-            self.events[event.step - 1] = event
+    def _append(self, kind, **fields):
+        entry_id = uuid4().hex
+        plan_id = entry_id if fields.get("role") == "user" else self.state.plan_id
+        run_id = fields.pop("runId", self.state.run_id)
+        try:
+            entry = ENTRY.validate_python(dict(
+                type=kind, id=entry_id, parentId=self._last_id, timestamp=datetime.now(UTC),
+                planId=plan_id, runId=run_id, **fields), strict=True)
+        except ValidationError as exc:
+            raise SessionError("Invalid session entry.") from exc
+        # Validate the transition before committing. A failed write aborts this
+        # request and the next writer rebuilds its state from disk.
+        self.state.apply(entry)
+        self._write(entry)
+        self._last_id = entry.id
 
-    def transition(self, state: str, message: str, answer: Answer | None = None):
-        self.state, self.answer = state, answer
-        with self.db:
-            self.db.execute("UPDATE plans SET state=?,plan=?,signature=?,answer=? WHERE id=?", (
-                state, self.plan.model_dump_json() if self.plan else None, self.signature,
-                answer.model_dump_json() if answer else None, self.revision,
-            ))
-            if state == "done" and self.plan.mode == "read":
-                self.db.execute("UPDATE sessions SET selected=? WHERE id=?",
-                                (self.plan.paper_ids[0], self.id))
-            self._record(Event(step=len(self.events)+1, kind=state, outcome=message,
-                               elapsed_ms=round((perf_counter() - self.started) * 1000, 3)))
+    def begin(self, request: Request):
+        if not self.path.exists() or self.path.stat().st_size == 0:
+            self._write(Header(type="session", version=1, id=self.id, timestamp=datetime.now(UTC),
+                               cwd=str(Path.cwd())))
+        self._append("message", role="user", runId=None, content=request.question,
+                     paper_ids=request.paper_ids, mode=request.mode)
+        settings = self.settings
+        model = settings.gemini_model if settings.provider == "gemini" else settings.ollama_model
+        if self.state.model != (settings.provider, model, settings.max_tokens):
+            self._append("model_change", provider=settings.provider, model=model,
+                         max_tokens=settings.max_tokens)
+
+    def _event(self, kind: str, message: str) -> Event:
+        return Event(step=len(self.state.events) + 1, kind=kind, outcome=message,
+                     elapsed_ms=round((perf_counter() - self.started) * 1000, 3))
+
+    def propose(self, plan: Plan, signature: str):
+        event = self._event("planned", f"{plan.mode} awaits /run.")
+        content = f"{plan.mode} · {plan.question}\nAllowed tools: {', '.join(plan.allowed_tools)}"
+        self._append("message", role="assistant", content=content, plan=plan,
+                     mode=plan.mode, paper_ids=plan.paper_ids, signature=signature, event=event)
+
+    def approve(self):
+        message = "Resuming approved plan." if self.state.run_id else "Approved."
+        self._append("approval", event=self._event("running", message),
+                     runId=self.state.run_id or uuid4().hex,
+                     max_tool_attempts=self.settings.max_tool_attempts,
+                     max_model_calls=self.settings.max_model_calls, max_retries=self.settings.max_retries)
+
+    def end(self, status: str, message: str, answer: Answer):
+        selected, ranked = self.state.selections(status, answer)
+        self._append("run_end", event=self._event(status, message), answer=answer,
+                     selected=selected, ranked=ranked)
 
     def blocked(self, tool: str, message: str):
-        with self.db:
-            self._record(Event(step=len(self.events)+1, kind="blocked", tool=tool, outcome=message))
+        self._append("blocked", event=Event(step=len(self.state.events) + 1, kind="blocked",
+                                            tool=tool, outcome=message))
 
-    def reply(self) -> Reply:
-        status, answer = self.state, self.answer
+    def start(self, position: int, signature: str, kind: str, tool: str | None, purpose: str) -> Event:
+        event = Event(step=len(self.state.events) + 1, kind=kind, tool=tool, outcome="started")
+        self._append("operation_start", event=event, position=position, purpose=purpose, signature=signature)
+        return event
+
+    def finish(self, event: Event, position: int, result: JsonValue):
+        self._append("operation_end", event=event, position=position, result=result)
+
+    def close_interrupted_attempt(self):
+        # Only a new writer holding the session lock can establish that the
+        # previous process left an attempt unfinished.
+        pending = self.state.pending
+        if pending:
+            event = pending.event.model_copy(update={"outcome": "interrupted"})
+            self.finish(event, pending.position, None)
+
+    def compact(self, summary: str, first_kept: str, source: str):
+        self._append("compaction", summary=summary, firstKeptEntryId=first_kept, source=source)
+
+    def reply(self, *, transcript=False) -> Reply:
+        state = self.state
+        status, answer = state.status, state.answer
+        if status == "empty":
+            raise Stop("Create a plan first.", "needs_input")
         if status == "running":
             status = "planned"
             answer = Answer(markdown="Execution incomplete. Use /run to continue when idle.")
         elif status == "planning":
             status = "needs_input"
             answer = Answer(markdown="Planning incomplete. Submit the question again.")
-        return Reply(session_id=self.id, status=status, plan=self.plan, answer=answer, events=self.events)
-
-    def checkpoints(self):
-        return self.db.execute(
-            "SELECT signature,result FROM checkpoints WHERE plan=? AND position>0 ORDER BY position",
-            (self.revision,)
-        ).fetchall()
-
-    def start(self, position: int, signature: str, kind: str, tool: str | None) -> Event:
-        event = Event(step=len(self.events)+1, kind=kind, tool=tool, outcome="started")
-        with self.db:
-            self.db.execute("INSERT OR IGNORE INTO checkpoints VALUES (?,?,?,NULL)",
-                            (self.revision, position, signature))
-            self._record(event)
-        return event
-
-    def finish(self, event: Event, position: int, result: str | None):
-        with self.db:
-            if result is not None:
-                self.db.execute("UPDATE checkpoints SET result=? WHERE plan=? AND position=?",
-                                (result, self.revision, position))
-            self._record(event)
+        return Reply(session_id=self.id, status=status, plan=state.plan, answer=answer,
+                     events=state.events, messages=state.messages if transcript else [])

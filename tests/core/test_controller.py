@@ -25,7 +25,7 @@ RESUME = req("resume")
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(database=tmp_path / "sessions.db")
+    return Settings(session_dir=tmp_path / "sessions")
 
 
 def attempts(reply):
@@ -50,8 +50,12 @@ def test_comparison_approval_restart_and_idempotence(settings):
     assert "prevent ranking" in result.answer.markdown
     assert attempts(result) == ["paper", "paper", "passages", "passages", "check_refs", "compare"]
     assert len(result.answer.refs) == 2
-    for request in [RUN, RESUME, TRACE]:
+    for request in [RUN, TRACE]:
         assert build(settings, plugins=[], model=model).handle(request) == result
+    restored = build(settings, plugins=[], model=model).handle(RESUME)
+    assert restored.model_copy(update={"messages": []}) == result
+    assert [m.role for m in restored.messages] == ["user", "assistant", "user", "assistant"]
+    assert restored.messages[-1].refs == result.answer.refs
     model.generate.assert_not_called()
 
 
@@ -209,6 +213,7 @@ def test_checkpoint_replay_after_interrupt(settings):
     assert items[0].tools["paper"].call_count == items[1].tools["passages"].call_count == 2
     assert verify.call_count == 2
     assert len(attempts(result)) == 7
+    assert [e.outcome for e in result.events if e.tool == "check_refs"] == ["interrupted", "ok"]
 
 
 def test_replay_rejects_changed_sequence(settings):
@@ -282,11 +287,11 @@ from researchos.core.config import Settings
 from researchos.contracts import Request
 items = plugins()
 items[1].tools["check_refs"] = lambda **kw: os._exit(23)
-ctl = build(Settings(database=sys.argv[1]), plugins=items)
+ctl = build(Settings(session_dir=sys.argv[1]), plugins=items)
 ctl.handle(Request(session_id="s1",action="plan",question="Compare P01 and P02"))
 ctl.handle(Request(session_id="s1",action="run"))
 """
-    result = subprocess.run([sys.executable, "-c", child, str(settings.database)], timeout=15)
+    result = subprocess.run([sys.executable, "-c", child, str(settings.session_dir)], timeout=15)
     assert result.returncode == 23
     items = plugins()
     items[0].tools["paper"] = Mock(side_effect=AssertionError("Already complete"))
@@ -335,7 +340,7 @@ def test_cannot_expand_permissions_by_mutating_plan(settings):
 
 
 def test_checkpointed_generation(tmp_path):
-    settings = Settings(database=tmp_path / "test.db", max_model_calls=1)
+    settings = Settings(session_dir=tmp_path, max_model_calls=1)
     model = Mock()
     model.generate.return_value = Answer(markdown="Synthetic result")
     items = plugins()

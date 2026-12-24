@@ -1,0 +1,12 @@
+{
+  "session_id": "synthetic-clarification",
+  "status": "needs_input",
+  "answer": {"markdown": "Select one paper ID to read."},
+  "events": [
+    {"step": 1, "kind": "needs_input", "outcome": "Select one paper ID to read.", "elapsed_ms": 1.0}
+  ],
+  "messages": [
+    {"id": "m1", "timestamp": "2026-12-24T10:00:00Z", "role": "user", "content": "/read Explain the evaluation"},
+    {"id": "m2", "timestamp": "2026-12-24T10:00:01Z", "role": "assistant", "content": "Select one paper ID to read."}
+  ]
+}

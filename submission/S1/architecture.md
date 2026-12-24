@@ -19,7 +19,7 @@ flowchart LR
   G --> I[Evidence and answer checks]
   H --> I
   I --> A
-  B <--> J[(SQLite)]
+  B <--> J[JSONL session log]
   F --> J
 ```
 
@@ -31,12 +31,25 @@ checker verifies the excerpts and Student 4's comparison tool decides compatibil
 The harness checks that the returned references and verdict agree with those decisions.
 Human review still determines whether the evidence supports every sentence.
 
-A run starts with eight tool attempts, three model calls including routing, and
+A session maps to a single file under `.researchos/sessions/`. Each timestamped entry
+links to the previous entry. The controller reconstructs the transcript, selected
+paper, ranked results and latest run by reading this chain. The first question doubles
+as the start of a plan revision. Approval creates a separate run ID. The transcript
+appears on `resume` and the latest plan's events appear on `trace`.
+
+Following [Pi's compaction approach](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/compaction.md),
+the model receives a summary plus recent turns. A compaction entry records the
+summary and the first retained message. Older messages remain in the file. If the
+model budget is tight or summarization fails, the controller uses local excerpts.
+The input budget uses an estimate of four characters per token.
+
+A run starts with eight tool attempts, three model calls including routing and compaction, and
 one retry for a transient tool fault. The controller stores attempts before dispatch,
 then saves each successful typed result and its event together. After interruption,
 explicit reapproval lets the controller replay matching checkpoints. It refuses to
 replay a changed operation. A completed run returns the recorded reply. A local
-session lock prevents concurrent approval from duplicating work.
+session lock prevents concurrent approval from duplicating work. Only the writer
+repairs an incomplete final line. Invalid interior records stop recovery.
 
 ## Tests and limitations
 

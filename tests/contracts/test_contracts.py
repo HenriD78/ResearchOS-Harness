@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -25,3 +27,14 @@ def test_bad_request(data):
 def test_one_based_pages():
     with pytest.raises(ValidationError):
         Passage(id="a", paper_id="P01", page=0, text="Evidence")
+
+
+def test_resume_fixture_and_transcript_contract():
+    fixture = Path("examples/v1/resume.json")
+    reply = Reply.model_validate_json(fixture.read_bytes(), strict=True)
+    assert Reply.model_validate_json(reply.model_dump_json(), strict=True) == reply
+    assert [message.role for message in reply.messages] == ["user", "assistant"]
+    assert reply.messages[-1].content == reply.answer.markdown
+    assert Reply(session_id="other", status="done").messages == []
+    with pytest.raises(ValidationError):
+        Reply(session_id="s", status="done", messages=[reply.messages[0].model_dump() | {"role": "tool"}])

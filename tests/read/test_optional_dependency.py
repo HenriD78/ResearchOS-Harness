@@ -20,7 +20,7 @@ def test_missing_reader_reports_install_command(tmp_path, monkeypatch):
     path = tmp_path / "paper.pdf"
     path.touch()
     paper = Paper(id="P01", title="Example", year=2025, abstract="", source_url="", pdf_path=path)
-    harness = build(Settings(database=tmp_path / "s.db"), plugins=[catalog(paper), read.plugin()])
+    harness = build(Settings(session_dir=tmp_path / "sessions"), plugins=[catalog(paper), read.plugin()])
     plan = harness.handle(Request(session_id="s", action="plan", question="/read P01 methods"))
     assert plan.status == "planned"
     reply = harness.handle(Request(session_id="s", action="run"))

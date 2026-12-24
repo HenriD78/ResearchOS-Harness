@@ -78,7 +78,7 @@ def main():
 
     with TemporaryDirectory(ignore_cleanup_errors=True) as root:
         settings = Settings.load() if args.pdf else Settings()
-        settings = settings.model_copy(update={"database": Path(root) / "demo.db"})
+        settings = settings.model_copy(update={"session_dir": Path(root) / "sessions"})
         pdf = args.pdf or write_pdf(Path(root) / "synthetic.pdf", PAGES)
         paper = Paper(id="P01", title=pdf.stem, year=2025, abstract="", source_url="", pdf_path=pdf)
         harness = build(settings, plugins=[catalog(paper), read.plugin()],

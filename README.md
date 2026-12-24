@@ -27,7 +27,7 @@
 ## Quickstart
 
 Run the offline demo from the repository root with Python 3.12 or newer.
-It uses two synthetic papers and a temporary SQLite database. You can try it without a model or API key.
+It uses two synthetic papers and a temporary JSONL conversation file. You can try it without a model or API key.
 
 ```sh
 python3 -m venv .venv
@@ -55,11 +55,21 @@ The [controller](researchos/core/controller.py) exposes one Python entry point,
 |:-------|:-------------|
 | `plan` | Select a skill, show the paper IDs and permitted tools, or ask for missing details. No research tools run. |
 | `run` | Approve the latest plan and execute it. Repeating a completed run returns the saved answer. |
-| `resume` | Restore the latest plan, answer and events. An interrupted run waits for another approval. |
-| `trace` | Inspect the ordered events, including tool calls, timings and failures. |
+| `resume` | Restore the full visible conversation in `messages`, plus the latest plan, answer and events. |
+| `trace` | Inspect the latest plan's ordered events, including calls, timings and failures. |
 
 The default budget allows **8 tool attempts**, **3 model calls** and **1 retry** for a transient tool failure.
-Routing counts toward the model budget. SQLite checkpoints let an interrupted run reuse completed work.
+Routing and model-generated summaries count toward the model budget.
+
+Each session ID identifies one linear conversation under `.researchos/sessions/`.
+Reusing the ID restores the last selected paper and the latest discovery ranking.
+After an interruption, approve continuation with `run` to reuse completed operations within
+the original limits. Recent questions and answers stay in context alongside a summary of older
+turns. The full transcript stays available through `resume`.
+
+The JSONL store starts fresh. Existing SQLite files stay on disk. A legacy `database` path
+such as `study.db` selects the adjacent `study/` directory. Set `session_dir` to override it.
+See the [session examples](examples/v1/README.md#conversation-history).
 
 To add a skill, start with the [plugin guide](examples/v1/README.md#team-plugin-contract)
 and [shared Python types](researchos/contracts.py). Each skill calls tools through

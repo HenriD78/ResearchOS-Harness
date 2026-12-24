@@ -39,7 +39,7 @@ def ask(tmp_path):
     def start(*replies, pdf=pdf):
         paper = Paper(id="P01", title="Synthetic", year=2025, abstract="", source_url="", pdf_path=pdf)
         model = Model(*replies)
-        harness = build(Settings(database=tmp_path / "s.db"), model=model,
+        harness = build(Settings(session_dir=tmp_path / "sessions"), model=model,
                         plugins=[catalog(paper), read.plugin()])
 
         def run(question=QUESTION, ids=("P01",)):
@@ -137,10 +137,42 @@ def test_unreadable_pdf_reports_no_text(ask, tmp_path):
 
 
 def test_follow_up_keeps_the_paper(ask):
-    run, _ = ask(reading(GOOD), reading(GOOD))
+    run, model = ask(reading(GOOD), reading(GOOD))
     run()
     reply = run("Which split was used for accuracy?", ids=())
     assert reply.status == "done" and reply.plan.paper_ids == ["P01"]
+    assert QUESTION in model.prompts[1]
+    assert GOOD["statement"] in model.prompts[1]
+    assert "operation_start" not in model.prompts[1]
+    assert tools(reply) == ["paper", "passages", "check_refs"]
+
+
+def test_restart_follow_up_requires_fresh_evidence(tmp_path):
+    pages = [PAGES[0], [PAGES[1][0], "The evaluation dataset is DemoQA. " + PAGES[1][1]]]
+    pdf = write_pdf(tmp_path / "demo.pdf", pages)
+    paper = Paper(id="P01", title="Synthetic", year=2025, abstract="", source_url="", pdf_path=pdf)
+    settings = Settings(session_dir=tmp_path / "sessions")
+    items = [catalog(paper), read.plugin()]
+    dataset = GOOD | {"statement": "They used DemoQA.", "quote": "The evaluation dataset is DemoQA"}
+    model = Model(reading(GOOD), reading(dataset), reading(GOOD))
+    run = Request(session_id="study", action="run")
+
+    def ask_after_restart(question):
+        controller = build(settings, plugins=items, model=model)
+        planned = controller.handle(Request(session_id="study", action="plan", question=question))
+        assert planned.status == "planned" and planned.plan.paper_ids == ["P01"]
+        return controller.handle(run)
+
+    assert ask_after_restart("/read P01 evaluation").status == "done"
+    follow_up = ask_after_restart("What dataset did they use?")
+    assert follow_up.status == "done" and follow_up.answer.refs[0].quote == dataset["quote"]
+    missing = ask_after_restart("What zebrafish protein did they study?")
+    assert missing.status == "insufficient" and not missing.answer.refs
+    assert len(model.prompts) == 2
+    reply = ask_after_restart("Which split was used for accuracy?")
+    assert reply.status == "done" and reply.answer.refs[0].page == 2
+    assert len(model.prompts) == 3
+    assert tools(reply) == ["paper", "passages", "check_refs"]
 
 
 def test_offline_demo_shows_success_and_failure():

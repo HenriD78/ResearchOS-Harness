@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any, Literal, Protocol
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 
 Mode = Literal["discover", "read", "compare"]
 Status = Literal["planned", "needs_input", "done", "insufficient", "error"]
@@ -93,12 +93,22 @@ class Event(Record):
     output_tokens: int | None = None
 
 
+class ConversationMessage(Record):
+    id: Identifier
+    timestamp: AwareDatetime
+    role: Literal["user", "assistant"]
+    content: str
+    paper_ids: list[Identifier] = Field(default_factory=list)
+    refs: list[Ref] = Field(default_factory=list)
+
+
 class Reply(Record):
     session_id: Identifier
     status: Status
     plan: Plan | None = None
     answer: Answer | None = None
     events: list[Event] = Field(default_factory=list)
+    messages: list[ConversationMessage] = Field(default_factory=list)
 
 
 class Context(Protocol):

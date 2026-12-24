@@ -1,5 +1,6 @@
 """Charge physical attempts once and replay successful logical operations in order."""
 
+import json
 from time import perf_counter
 
 from pydantic import TypeAdapter, ValidationError
@@ -9,14 +10,14 @@ from researchos.contracts import MissingDependencyError, ToolError
 from .config import Settings
 from .events import Stop
 from .providers.base import ProviderError, usage
-from .sessions import Session, fingerprint
+from .sessions import SessionManager, fingerprint
 
 
 class Execution:
-    def __init__(self, session: Session, settings: Settings):
+    def __init__(self, session: SessionManager, settings: Settings):
         self.session = session
         self.settings = settings
-        self.saved = session.checkpoints()
+        self.saved = list(session.state.checkpoints)
         self.position = 0
         self.failure = None
 
@@ -30,34 +31,49 @@ class Execution:
         if self.failure:
             raise self.failure
         try:
-            return self._invoke(name, inputs, result, operation, routing)
+            return self._invoke(name, inputs, result, operation, "routing" if routing else "skill")
         except Stop as exc:
             self.failure = exc
             raise
 
-    def _invoke(self, name, inputs, result, operation, routing):
+    def summarize(self, prompt, schema, operation):
+        """A failed optional summary consumes budget but permits local fallback."""
+        state = self.session.state
+        used = sum(event.kind == "model" for event in state.events)
+        # Reading can request one correction after its initial draft.
+        reserve = 2 if state.plan.mode == "read" else 1
+        if state.compaction_attempted or self.settings.max_model_calls - used <= reserve:
+            return None
+        try:
+            return self._invoke(None, {"prompt": prompt}, TypeAdapter(schema), operation, "compaction")
+        except Stop:
+            return None
+
+    def _invoke(self, name, inputs, result, operation, purpose):
         kind = "tool" if name else "model"
-        if not routing:
+        position = 0
+        if purpose == "skill":
             self.position += 1
+            position = self.position
         signature = fingerprint([name, inputs, result.json_schema()])
-        if self.position and self.position <= len(self.saved):
-            saved = self.saved[self.position - 1]
-            if saved["signature"] != signature:
+        if position and position <= len(self.saved):
+            saved = self.saved[position - 1]
+            if saved.signature != signature:
                 raise Stop("Execution sequence changed. Create a new plan.")
-            if saved["result"] is not None:
-                return result.validate_json(saved["result"], strict=True)
+            if saved.result is not None:
+                return result.validate_json(json.dumps(saved.result), strict=True)
             # A crash can also occur after a failed attempt was committed but
             # before the terminal reply was saved. Never repeat a permanent fault.
-            previous = next(e for e in reversed(self.session.events) if e.kind == kind)
-            if previous.outcome != "started" and not (
+            previous = saved.event
+            if previous.outcome != "interrupted" and not (
                 name and previous.outcome in ("timeout", "transient")
             ):
                 raise Stop(f"Previous {name or 'model'} attempt failed. Create a new plan.")
 
         while True:
-            attempts = [e for e in self.session.events if e.kind == kind]
+            attempts = [e for e in self.session.state.events if e.kind == kind]
             if name:
-                retries = sum(e.outcome in ("timeout", "transient", "started") for e in attempts)
+                retries = sum(e.outcome in ("timeout", "transient", "interrupted") for e in attempts)
                 if retries > self.settings.max_retries:
                     raise Stop("Tool retry limit reached.")
                 if len(attempts) >= self.settings.max_tool_attempts:
@@ -65,7 +81,7 @@ class Execution:
             elif len(attempts) >= self.settings.max_model_calls:
                 raise Stop("Model call budget exhausted.")
 
-            event = self.session.start(self.position, signature, kind, name)
+            event = self.session.start(position, signature, kind, name, purpose)
             start = perf_counter()
             usage.set((None, None))
             retry = False
@@ -73,7 +89,8 @@ class Execution:
             encoded = None
             try:
                 value = result.validate_python(operation(), strict=True)
-                encoded = result.dump_json(value).decode()
+                if position:
+                    encoded = result.dump_python(value, mode="json")
                 outcome = "ok"
             except (TimeoutError, ToolError) as exc:
                 code = "TIMEOUT" if isinstance(exc, TimeoutError) else exc.code
@@ -99,7 +116,7 @@ class Execution:
                 "input_tokens": tokens_in if type(tokens_in) is int else None,
                 "output_tokens": tokens_out if type(tokens_out) is int else None,
             })
-            self.session.finish(event, self.position, encoded)
+            self.session.finish(event, position, encoded)
             if retry:
                 continue
             if failure:
