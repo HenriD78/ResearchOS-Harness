@@ -68,6 +68,24 @@ python -m pip install -c requirements.lock -e '.[reading]'
 researchos --workspace ~/Papers --session experiments
 ```
 
+To start a new project, launch `researchos` and enter `/workspace new Transformers`.
+The terminal starts a fresh conversation in the new folder. Names can include spaces.
+Each Markdown file starts with a heading. Add your own PDFs to `papers/`.
+
+```text
+.researchos/workspaces/Transformers/
+├── papers/
+├── notes/
+│   └── reading-notes.md
+├── comparisons/
+│   └── experiments.md
+└── reports/
+    └── literature-review.md
+```
+
+Return with `/workspace open Transformers`, then use `/continue` or `/sessions` to
+resume a conversation. Creating a workspace with an existing name leaves it untouched.
+
 In the terminal, `/list` shows folders opened by the CLI with the same session storage.
 The active workspace appears first. Use `/list papers` to see PDFs in that folder
 and its subfolders. Copy a relative path into `/pdf`. Spaces are fine.
@@ -92,6 +110,8 @@ the final answer and operation summaries without animation.
 | Plan a task | Type a question, `/plan`, `/read`, `/research` or `/compare` with a question |
 | Approve or continue an interrupted plan | `/run` |
 | Inspect events, tools or usage | `/trace`, `/tools`, `/status` |
+| Create or open a named workspace | `/workspace new <name>` or `/workspace open <name>` |
+| List workspaces or papers | `/list` or `/list papers` |
 | Start a conversation | `/new [name]` or Ctrl+N |
 | Switch conversations | `/resume`, `/sessions` or Ctrl+O, then type to filter and use ↑ ↓ Enter or Esc |
 | Resume by ID or latest activity | `/resume <id>` or `/continue` |
@@ -101,7 +121,8 @@ the final answer and operation summaries without animation.
 | Reset ResearchOS and exit | `/reset`, then type `RESET` to confirm |
 | Get help or exit | `/help`, `/exit` or Ctrl+D |
 
-**Reset permanently deletes all files in `.researchos/workspace/`, including PDFs.**
+**Reset permanently deletes all files in the default workspace (`.researchos/workspace/`)
+and named workspaces (`.researchos/workspaces/`), including PDFs.**
 It also clears all live and demo conversations, plans, traces, checkpoints and remembered
 workspace paths in the configured session store. External project folders keep their
 files. ResearchOS preserves `config.toml`, `.env` and legacy SQLite databases.

@@ -6,9 +6,9 @@ import stat
 import unicodedata
 from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
-from .config import DEFAULT_WORKSPACE, Settings
+from .config import DEFAULT_WORKSPACE, NAMED_WORKSPACES, Settings
 from .events import Stop
 from .storage import storage_lock
 
@@ -17,6 +17,11 @@ PROTECTED_NAMES = {"agents.md", "skill.md", "config.json", "credentials.json", "
                    "credentials.txt", "secrets.txt", "api_keys.txt"}
 PROTECTED_DIRS = {"researchos", "__pycache__", "tests", "build", "dist"}
 READ_LIMIT = 64 * 1024
+STARTER_FILES = {
+    "notes/reading-notes.md": "# Reading notes\n",
+    "comparisons/experiments.md": "# Experiments\n",
+    "reports/literature-review.md": "# Literature review\n",
+}
 
 
 def digest(data: bytes | None) -> str | None:
@@ -41,6 +46,38 @@ class Workspace:
         self.session_dir = (self.storage_root / "demo" if demo else self.storage_root).resolve()
         if self.root.is_relative_to(self.storage_root.resolve()) or self.root.is_relative_to(self.session_dir):
             raise ValueError("Workspace must be outside private session storage.")
+
+    def named_folder(self, name: str, *, create: bool) -> Path:
+        """Create or locate one named project without changing this workspace."""
+        if (not name or name.startswith(".") or name.endswith(".") or not name.isprintable()
+                or any(char in name for char in '/\\:*?"<>|') or PureWindowsPath(name).is_reserved()):
+            raise ValueError("Use a workspace name without paths or special characters.")
+        parent = NAMED_WORKSPACES.absolute()
+        folder = parent / name
+        storage = self.storage_root.resolve()
+        if parent.resolve() != parent or folder.is_symlink() or folder.is_junction():
+            raise ValueError("Named workspaces cannot use linked folders.")
+        if folder.is_relative_to(storage) or storage.is_relative_to(parent):
+            raise ValueError("Named workspaces must be separate from session storage.")
+        if not create:
+            if not folder.is_dir():
+                raise ValueError("Workspace not found. Use /list or /workspace new <name>.")
+            return folder
+
+        with storage_lock(self.storage_root):
+            if folder.exists():
+                raise ValueError("Workspace already exists. Use /workspace open <name>.")
+            parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            # Only expose the new project once all its starter files are ready.
+            with TemporaryDirectory(dir=parent) as temporary:
+                root = Path(temporary)
+                (root / "papers").mkdir()
+                for relative, heading in STARTER_FILES.items():
+                    path = root / relative
+                    path.parent.mkdir(exist_ok=True)
+                    path.write_text(heading, encoding="utf-8")
+                root.rename(folder)
+        return folder
 
     def remember(self):
         """One private record per canonical folder, independent of conversation logs."""

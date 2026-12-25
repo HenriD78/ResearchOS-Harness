@@ -93,6 +93,20 @@ def test_reset_refuses_active_writer_then_allows_retry(tmp_path, monkeypatch):
     assert not list(tmp_path.rglob("*.jsonl"))
 
 
+def test_reset_names_managed_projects_and_only_removes_them_on_confirmation(tmp_path, monkeypatch):
+    cli = terminal()
+    cli.dispatch("/workspace new Retrieval")
+    paper = cli.settings.workspace_dir / "papers/rag.pdf"
+    paper.touch()
+    cli.dispatch("/workspace new Attention")
+    monkeypatch.setattr("sys.stdin", StringIO("\nRESET\n"))
+    assert cli.dispatch("/reset")
+    assert "All named workspaces" in cli.console.file.getvalue()
+    assert paper.exists()
+    assert cli.dispatch("/reset") is False
+    assert not (tmp_path / ".researchos/workspaces").exists()
+
+
 def test_custom_storage_preserves_unrelated_files_and_skips_linked_dirs(tmp_path, monkeypatch):
     settings = Settings(session_dir=tmp_path / "shared")
     cli = terminal(settings=settings)
@@ -134,13 +148,14 @@ def test_partial_reset_drops_pending_plan_and_can_be_retried(monkeypatch):
     assert not workspace.exists()
 
 
-def test_reset_rejects_redirected_default_workspace(tmp_path, monkeypatch):
+@pytest.mark.parametrize("folder", ["workspace", "workspaces"])
+def test_reset_rejects_redirected_managed_folders(tmp_path, monkeypatch, folder):
     cli = terminal()
     cli.dispatch("/read P01 test")
     outside = tmp_path / "external"
     outside.mkdir()
     (outside / "paper.pdf").touch()
-    Path(".researchos/workspace").symlink_to(outside, target_is_directory=True)
+    (Path(".researchos") / folder).symlink_to(outside, target_is_directory=True)
     monkeypatch.setattr("sys.stdin", StringIO("RESET\n"))
     with pytest.raises(Stop, match="linked"):
         cli.dispatch("/reset")

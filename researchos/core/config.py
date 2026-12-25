@@ -7,6 +7,7 @@ from pydantic import Field, model_validator
 from researchos.contracts import Identifier, Record
 
 DEFAULT_WORKSPACE = Path(".researchos/workspace")
+NAMED_WORKSPACES = Path(".researchos/workspaces")
 
 
 class Settings(Record):

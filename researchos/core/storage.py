@@ -6,7 +6,7 @@ import shutil
 from contextlib import contextmanager
 from pathlib import Path
 
-from .config import DEFAULT_WORKSPACE
+from .config import DEFAULT_WORKSPACE, NAMED_WORKSPACES
 from .events import Stop
 
 _HASH = re.compile(r"[0-9a-f]{64}")
@@ -56,14 +56,15 @@ def _clear_records(directory: Path, *, workspace=False) -> bool:
 
 def reset_storage(root: Path):
     """Forget all projects. Never use a saved workspace path as a deletion target."""
-    workspace = DEFAULT_WORKSPACE.absolute()
+    managed = (DEFAULT_WORKSPACE.absolute(), NAMED_WORKSPACES.absolute())
     demo = root / "demo"
-    if (root.resolve() != root or workspace.resolve() != workspace
-            or demo.is_symlink() or demo.is_junction() or root.is_relative_to(workspace)):
+    if (root.resolve() != root or demo.is_symlink() or demo.is_junction()
+            or any(path.resolve() != path or root.is_relative_to(path) for path in managed)):
         raise Stop("Reset cancelled. Check for linked or overlapping storage directories.")
     with storage_lock(root, exclusive=True):
         if demo.is_dir() and _clear_records(demo) and not any(demo.iterdir()):
             demo.rmdir()
         _clear_records(root)
-        if workspace.is_dir():
-            shutil.rmtree(workspace)
+        for path in managed:
+            if path.is_dir():
+                shutil.rmtree(path)

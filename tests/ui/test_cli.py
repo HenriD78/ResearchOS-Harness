@@ -36,8 +36,87 @@ def test_commands_and_completion():
     assert {s.text for s in choices} == {"/read", "/research", "/resume", "/reset"}
     choices = CommandCompleter().get_completions(Document("/list p"), None)
     assert [s.text for s in choices] == ["/list papers"]
+    choices = CommandCompleter().get_completions(Document("/workspace "), None)
+    assert [s.text for s in choices] == ["/workspace new", "/workspace open"]
     with pytest.raises(ValueError, match="/list papers"):
         commands.parse("/list papers ../other")
+
+
+def test_create_and_reopen_workspace_with_local_papers(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    cli = Terminal(build_cli(), screen(180))
+    cli.dispatch('/workspace new "Attention Study"')
+    root = tmp_path / ".researchos" / "workspaces" / "Attention Study"
+    assert cli.settings.workspace_dir == root
+    assert {path.relative_to(root).as_posix() for path in root.rglob("*")} == {
+        "papers", "notes", "notes/reading-notes.md", "comparisons",
+        "comparisons/experiments.md", "reports", "reports/literature-review.md",
+    }
+    assert not cli.controller.list_sessions()
+    note = root / "notes/reading-notes.md"
+    note.write_text("My notes")
+    (root / "papers/attention.pdf").touch()
+    cli.dispatch("/pdf papers/attention.pdf")
+    cli.dispatch("/read What is attention?")
+    assert cli.latest.status == "planned"
+    old_sid, old_pdf = cli.sid, cli.pdf
+    cli.dispatch("/workspace new Retrieval")
+    assert cli.sid != old_sid and cli.pdf is None and cli.latest is None
+    assert not cli.controller.list_sessions()
+    with cli.console.capture() as capture:
+        cli.dispatch("/list papers")
+    assert "No PDFs found" in capture.get()
+    assert cli.controller.registry.workspace.snapshot("notes/reading-notes.md") == b"# Reading notes\n"
+    with pytest.raises(ValueError, match="already exists"):
+        cli.dispatch("/workspace new Attention Study")
+    assert cli.settings.workspace_dir.name == "Retrieval" and note.read_text() == "My notes"
+
+    restarted = Terminal(build_cli(), screen(180))
+    restarted.dispatch("/list")
+    assert "Attention Study" in restarted.console.file.getvalue()
+    restarted.dispatch("/workspace open Attention Study")
+    restarted.dispatch("/continue")
+    assert (restarted.sid, restarted.pdf) == (old_sid, old_pdf)
+    assert restarted.latest.status == "planned"
+    restarted.dispatch("/list papers")
+    assert "papers/attention.pdf  · selected" in restarted.console.file.getvalue()
+
+
+def test_named_workspace_keeps_demo_mode_and_custom_session_store(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    settings = Settings(session_dir=tmp_path / "private", max_tool_attempts=7)
+    cli = Terminal(build_cli(settings, demo=True), screen(), demo=True)
+    cli.dispatch("/workspace new RAG")
+    cli.dispatch("/research retrieval")
+    cli.dispatch("/run")
+    assert cli.latest.status == "done"
+    cli.dispatch("/workspace new Other")
+    cli.dispatch("/workspace open RAG")
+    assert cli.settings.session_dir == settings.session_dir / "demo"
+    assert cli.settings.max_tool_attempts == 7
+    cli.dispatch("/continue")
+    assert cli.latest.answer.paper_ids == ["P01", "P02"]
+    assert not build_cli(settings, workspace=cli.settings.workspace_dir).list_sessions()
+
+
+def test_invalid_workspaces_preserve_active_session(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    cli = Terminal(build_cli(), screen())
+    cli.dispatch("/read P01 score")
+    before = cli.controller, cli.sid, cli.latest
+    for arg in ("new", 'new ""', "open Missing", "new ../escape", "new .hidden",
+                "new nested/path", r"new C:\path", f"new {tmp_path}/other"):
+        with pytest.raises(ValueError):
+            cli.dispatch("/workspace " + arg)
+    managed = tmp_path / ".researchos" / "workspaces"
+    assert not managed.exists()
+    other = tmp_path / "other"
+    other.mkdir()
+    managed.symlink_to(other, target_is_directory=True)
+    with pytest.raises(ValueError, match="linked"):
+        cli.dispatch("/workspace new Linked")
+    assert not list(other.iterdir())
+    assert (cli.controller, cli.sid, cli.latest) == before
 
 
 def test_list_workspaces_survives_restart_and_marks_active(tmp_path):

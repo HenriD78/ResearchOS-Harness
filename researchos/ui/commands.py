@@ -7,6 +7,8 @@ COMMANDS = {
     "/research": "Find papers by topic",
     "/read": "Ask about a paper",
     "/compare": "Compare two papers, e.g. P01 P02 accuracy",
+    "/workspace new": "Create a workspace and start a conversation, e.g. /workspace new Transformers",
+    "/workspace open": "Open a named workspace, e.g. /workspace open Transformers",
     "/list": "Show known workspaces",
     "/list papers": "List papers in the active workspace",
     "/pdf": "Select a workspace PDF for your next question",
@@ -20,7 +22,7 @@ COMMANDS = {
     "/tools": "List registered tools and missing integrations",
     "/status": "Show session, workspace, model and usage",
     "/clear": "Clear the terminal, keeping the conversation",
-    "/reset": "Erase saved sessions, workspace records and default workspace files",
+    "/reset": "Erase sessions, workspace records and all managed workspace files",
     "/help": "Show commands and shortcuts",
     "/exit": "Quit ResearchOS",
 }
@@ -32,6 +34,14 @@ def parse(line: str) -> tuple[str, str]:
         return "/plan", line
     parts = line.split(maxsplit=1)
     command = parts[0].lower()
+    if command == "/workspace":
+        parts = line.split(maxsplit=2)
+        if len(parts) != 3 or parts[1].lower() not in ("new", "open"):
+            raise ValueError("Use /workspace new <name> or /workspace open <name>.")
+        name = parts[2]
+        if name[0] in ("'", '"') and name[-1] == name[0]:
+            name = name[1:-1].strip()
+        return f"/workspace {parts[1].lower()}", name
     if command not in COMMANDS:
         raise ValueError("Unknown command. Type /help to see commands.")
     arg = parts[1] if len(parts) == 2 else ""

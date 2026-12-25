@@ -11,7 +11,7 @@ from rich.text import Text
 from researchos.bootstrap import build_cli
 from researchos.contracts import Reply, Request
 from researchos.core.catalog import pdf_id, pdf_name
-from researchos.core.config import DEFAULT_WORKSPACE
+from researchos.core.config import DEFAULT_WORKSPACE, NAMED_WORKSPACES
 from researchos.core.controller import Controller
 from researchos.core.events import Stop
 from researchos.core.storage import reset_storage
@@ -23,12 +23,15 @@ from .prompt import Prompt
 
 class Terminal:
     def __init__(self, controller: Controller, console: Console, *, demo: bool = False):
-        self.controller = controller
-        self.settings = controller.settings
         self.console = console
         self.demo = demo
         self.interactive = sys.stdin.isatty() and console.is_interactive
-        self.model = render.model_name(self.settings, demo)
+        self.use_controller(controller)
+
+    def use_controller(self, controller: Controller):
+        self.controller = controller
+        self.settings = controller.settings
+        self.model = render.model_name(self.settings, self.demo)
         self.activate()
         try:
             controller.registry.workspace.remember()
@@ -79,6 +82,22 @@ class Terminal:
         self.activate(arg, saved)
         render.transcript(self.console, saved, self.settings)
 
+    def switch_workspace(self, name: str, *, create: bool):
+        current = self.controller.registry.workspace
+        folder = current.named_folder(name, create=create)
+        if folder == current.root:
+            self.info("This workspace is already active. Use /new for another conversation.")
+            return
+        # build_cli adds the demo subdirectory itself. Rebuild all folder-bound tools.
+        settings = self.settings.model_copy(update={"session_dir": current.storage_root})
+        self.use_controller(build_cli(settings, workspace=folder, demo=self.demo))
+        self.info(f"{'Created' if create else 'Opened'} workspace · {name}", render.ACCENT)
+        if create:
+            render.workspace_layout(self.console, NAMED_WORKSPACES / name)
+        else:
+            self.info(render.short_path(folder))
+            self.info("Use /sessions to resume a saved conversation.")
+
     def list_items(self, arg: str):
         workspace = self.controller.registry.workspace
         if arg != "papers":
@@ -93,7 +112,7 @@ class Terminal:
                     self.console.print(Text("    " + path, "dim"), soft_wrap=True)
                 else:
                     self.info(path + label, style)
-            self.info("Use /list papers here or start ResearchOS with --workspace <folder>.")
+            self.info("Use /list papers here, /workspace open <name> or start with --workspace <folder>.")
             return
         if self.demo:
             from researchos.demo.fixtures import PAPERS
@@ -148,6 +167,7 @@ class Terminal:
         self.info("This permanently deletes the following data", "yellow")
         self.info(f"All live and demo sessions and workspace records in {root}", "")
         self.info(f"All files, including PDFs, in {DEFAULT_WORKSPACE.absolute()}", "")
+        self.info(f"All named workspaces, including PDFs, in {NAMED_WORKSPACES.absolute()}", "")
         self.info("Other project folders, configuration and credentials are preserved.")
         try:
             confirmation = self.console.input("  Type RESET to erase this data or press Enter to cancel › ")
@@ -178,6 +198,8 @@ class Terminal:
             return self.reset()
         if command in ("/new", "/resume", "/sessions", "/continue"):
             self.switch(command, arg)
+        elif command in ("/workspace new", "/workspace open"):
+            self.switch_workspace(arg, create=command == "/workspace new")
         elif command == "/list":
             self.list_items(arg)
         elif command == "/pdf":

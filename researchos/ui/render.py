@@ -10,11 +10,13 @@ from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
+from rich.tree import Tree
 
 from researchos.contracts import Event, Plan, Ref, Reply
 from researchos.core.catalog import pdf_name
 from researchos.core.config import Settings
 from researchos.core.registry import PERMISSIONS, SIGNATURES, Registry
+from researchos.core.workspace import STARTER_FILES
 
 from .commands import COMMANDS
 
@@ -86,6 +88,14 @@ def welcome(console: Console, settings: Settings, demo: bool):
         hint = "Select a PDF with /pdf paper.pdf. Discovery and comparison need their plugins."
     console.print(Text("  " + hint, "dim"))
     console.print()
+
+
+def workspace_layout(console: Console, folder: Path):
+    tree = Tree(Text(folder.as_posix() + "/", "dim"), guide_style="dim")
+    tree.add(Text.assemble(("papers/", ACCENT), ("  Add PDFs here", "dim")))
+    for path in STARTER_FILES:
+        tree.add(Text(path))
+    console.print(tree)
 
 
 def usage(events: list[Event], settings: Settings) -> str:
