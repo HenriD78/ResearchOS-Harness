@@ -8,9 +8,10 @@ from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 
+from . import deadline
 from .config import DEFAULT_WORKSPACE, NAMED_WORKSPACES, Settings
 from .events import Stop
-from .storage import storage_lock
+from .storage import private_open, storage_lock
 
 TEXT_SUFFIXES = {".txt", ".md", ".markdown", ".csv", ".tsv", ".json", ".jsonl", ".rst", ".tex"}
 PROTECTED_NAMES = {"agents.md", "skill.md", "config.json", "credentials.json", "secrets.json",
@@ -43,9 +44,22 @@ class Workspace:
             raise ValueError("Workspace must be a directory.")
         self.id = hashlib.sha256(os.fsencode(self.root)).hexdigest()
         self.storage_root = settings.session_dir.expanduser().absolute()
-        self.session_dir = (self.storage_root / "demo" if demo else self.storage_root).resolve()
-        if self.root.is_relative_to(self.storage_root.resolve()) or self.root.is_relative_to(self.session_dir):
+        self._private = self.storage_root.resolve()
+        self.session_dir = self._private / "demo" if demo else self._private
+        if self.session_dir.resolve() != self.session_dir:
+            raise ValueError("Private session directories cannot use linked folders.")
+        if self._in_storage(self.root):
             raise ValueError("Workspace must be outside private session storage.")
+
+    def _in_storage(self, path: Path) -> bool:
+        if path.is_relative_to(self._private):
+            return True
+        # Case and Unicode aliases on local filesystems can refer to the same folder.
+        depth = len(self._private.parts)
+        if len(path.parts) < depth:
+            return False
+        ancestor = Path(*path.parts[:depth])
+        return self._private.exists() and ancestor.exists() and ancestor.samefile(self._private)
 
     def named_folder(self, name: str, *, create: bool) -> Path:
         """Create or locate one named project without changing this workspace."""
@@ -119,7 +133,7 @@ class Workspace:
         papers = []
         for folder, directories, files in self.root.walk():
             directories[:] = [name for name in directories
-                              if _allowed_part(name) and folder / name != self.session_dir]
+                              if _allowed_part(name) and not self._in_storage(folder / name)]
             for name in files:
                 if not name.lower().endswith(".pdf"):
                     continue
@@ -143,7 +157,7 @@ class Workspace:
             raise Stop("File type or location is protected.")
         if writing and suffix == ".pdf":
             raise Stop("PDF files are read-only.")
-        if candidate.is_relative_to(self.session_dir):
+        if self._in_storage(candidate):
             raise Stop("Private session storage is protected.")
         return candidate.relative_to(self.root).as_posix()
 
@@ -154,7 +168,7 @@ class Workspace:
         target = self.root
         for part in Path(relative).parts:
             target = target / part
-            if target.is_symlink():
+            if target.is_symlink() or target.is_junction():
                 raise Stop("Symbolic links are outside the file tool policy.")
         if not target.resolve().is_relative_to(self.root):
             raise Stop("File path must stay inside the research workspace.")
@@ -167,7 +181,10 @@ class Workspace:
     def snapshot(self, relative: str, *, writing=False) -> bytes | None:
         target = self.path(relative, writing=writing)
         try:
-            return target.read_bytes()
+            with target.open("rb") as stream:
+                return b"".join(deadline.chunks(stream))
+        except TimeoutError:
+            raise
         except FileNotFoundError:
             return None
         except OSError:
@@ -188,7 +205,7 @@ class Workspace:
         path = directory / (key + ".lock")
         if path.is_symlink():
             raise Stop("Invalid workspace lock.")
-        with path.open("a+b") as lock:
+        with private_open(path, "a+b") as lock:
             try:
                 if os.name == "nt":
                     import msvcrt
@@ -208,11 +225,14 @@ class Workspace:
         try:
             with NamedTemporaryFile(dir=target.parent, prefix=".researchos-", delete=False) as stream:
                 temporary = Path(stream.name)
-                stream.write(data)
+                for offset in range(0, len(data), 1024 * 1024):
+                    deadline.remaining()
+                    stream.write(data[offset:offset + 1024 * 1024])
                 stream.flush()
                 os.fsync(stream.fileno())
             if digest(self.snapshot(relative, writing=True)) != before:
                 raise Stop("Workspace file changed. Create a new plan.")
+            deadline.remaining()
             os.replace(temporary, target)
             if os.name != "nt":
                 fd = os.open(target.parent, os.O_RDONLY)
@@ -220,6 +240,8 @@ class Workspace:
                     os.fsync(fd)
                 finally:
                     os.close(fd)
+        except TimeoutError:
+            raise
         except OSError:
             raise Stop("Could not commit the workspace file.") from None
         finally:

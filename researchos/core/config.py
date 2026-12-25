@@ -16,7 +16,7 @@ class Settings(Record):
     ollama_port: int = Field(default=11434, ge=1, le=65535)
     retrieval: Literal["auto", "bm25"] = "auto"
     embedding_model: Literal["embeddinggemma-2:440m"] = "embeddinggemma-2:440m"
-    embedding_timeout: float = Field(default=15.0, gt=0)
+    embedding_timeout: float = Field(default=15.0, gt=0, strict=True)
     gemini_model: Identifier = "gemini-3.5-flash-lite"
     session_dir: Path = Path(".researchos/sessions")
     workspace_dir: Path = DEFAULT_WORKSPACE
@@ -24,7 +24,9 @@ class Settings(Record):
     history_budget: int = Field(default=1000, gt=0)
     keep_recent_tokens: int = Field(default=600, gt=0)
     summary_max_tokens: int = Field(default=400, gt=0)
-    timeout: float = Field(default=180, gt=0)
+    timeout: float = Field(default=180.0, gt=0, strict=True)
+    tool_timeout_seconds: float = Field(default=30.0, gt=0, strict=True)
+    total_timeout_seconds: float = Field(default=240.0, gt=0, strict=True)
     max_tokens: int = Field(default=2048, gt=0)
     max_tool_attempts: int = Field(default=8, ge=0)
     max_model_calls: int = Field(default=3, ge=0)

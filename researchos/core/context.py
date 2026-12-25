@@ -4,6 +4,7 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from researchos.contracts import Answer, Comparison, Paper, Passage, Plan, Ref
 
+from . import deadline
 from .events import LiveEvent, Stop
 from .execution import Execution
 from .history import CHARS_PER_TOKEN, model_history
@@ -57,6 +58,7 @@ class SkillContext:
 
         def receive(chunk: str):
             nonlocal buffer, preview, draft
+            deadline.remaining()
             buffer += chunk
             partial = ""
             if draft:

@@ -1,12 +1,12 @@
 """Charge physical attempts once and replay successful logical operations in order."""
 
 import json
-from time import perf_counter
 
 from pydantic import TypeAdapter, ValidationError
 
 from researchos.contracts import MissingDependencyError, ToolError
 
+from . import deadline
 from .config import Settings
 from .events import LiveEvent, Stop, retrieval_info
 from .providers.base import ProviderError, usage
@@ -22,6 +22,7 @@ class Execution:
         self.failure = None
 
     def complete(self):
+        self.session.remaining()
         if self.failure:
             raise self.failure
         if self.position < len(self.saved):
@@ -48,9 +49,11 @@ class Execution:
         try:
             return self._invoke(None, {"prompt": prompt}, TypeAdapter(schema), operation, "compaction")
         except Stop:
+            self.session.remaining()
             return None
 
     def _invoke(self, name, inputs, result, operation, purpose, path=None):
+        self.session.remaining()
         kind = "tool" if name else "model"
         position = 0
         if purpose == "skill":
@@ -84,26 +87,25 @@ class Execution:
             elif len(attempts) >= self.settings.max_model_calls:
                 raise Stop("Model call budget exhausted.")
 
-            event = self.session.start(position, signature, kind, name, purpose, path)
-            start = perf_counter()
+            start = deadline.monotonic()
+            limit = self.settings.tool_timeout_seconds if name else self.settings.timeout
+            reserved = min(limit, self.session.remaining())
+            event = self.session.start(position, signature, kind, name, purpose, path, reserved)
             usage.set((None, None))
             retrieval_token = retrieval_info.set(None)
-            retry = False
             failure = None
             encoded = None
             try:
-                value = result.validate_python(operation(), strict=True)
-                if position:
-                    encoded = result.dump_python(value, mode="json")
-                outcome = "ok"
+                with deadline.until(start + reserved):
+                    value = result.validate_python(operation(), strict=True)
+                    if position:
+                        encoded = result.dump_python(value, mode="json")
+                    outcome = "ok"
             except (TimeoutError, ToolError) as exc:
                 code = "TIMEOUT" if isinstance(exc, TimeoutError) else exc.code
                 if code not in {"TIMEOUT", "TRANSIENT", "NOT_FOUND", "NO_TEXT", "INSUFFICIENT"}:
                     code = "FAILED"
                 outcome = code.lower()
-                retry = bool(name and code in ("TIMEOUT", "TRANSIENT")
-                             and name not in ("write", "edit")
-                             and retries < self.settings.max_retries)
                 status = {"NOT_FOUND": "needs_input", "NO_TEXT": "insufficient",
                           "INSUFFICIENT": "insufficient"}.get(code, "error")
                 failure = Stop(f"{name or 'Model'} failed ({code}).", status)
@@ -122,15 +124,23 @@ class Execution:
             finally:
                 retrieval = retrieval_info.get()
                 retrieval_info.reset(retrieval_token)
+            elapsed = deadline.monotonic() - start
+            if elapsed >= reserved:
+                # A completed replacement must retain its durable receipt, even if fsync ran late.
+                failure = Stop(f"{name or 'Model'} failed (TIMEOUT).")
+                if name not in ("write", "edit") or outcome != "ok":
+                    outcome, encoded = "timeout", None
             tokens_in, tokens_out = usage.get()
             event = event.model_copy(update={
-                "outcome": outcome, "elapsed_ms": round((perf_counter() - start) * 1000, 3),
+                "outcome": outcome, "elapsed_ms": round(elapsed * 1000, 3),
                 "input_tokens": tokens_in if type(tokens_in) is int else None,
                 "output_tokens": tokens_out if type(tokens_out) is int else None,
                 "retrieval": retrieval if name == "passages" else None,
             })
             self.session.finish(event, position, encoded)
-            if retry:
+            self.session.remaining()
+            if (name and name not in ("write", "edit") and outcome in ("timeout", "transient")
+                    and retries < self.settings.max_retries):
                 self.session.notify(LiveEvent("retry", event))
                 continue
             if failure:

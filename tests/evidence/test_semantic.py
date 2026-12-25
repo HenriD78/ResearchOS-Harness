@@ -168,7 +168,7 @@ def test_default_bootstrap_and_saved_trace(tmp_path, paper, server):
     assert not server.calls
     reply = controller.handle(run)
     assert reply.status == "done" and reply.answer.refs[0].page == 2
-    assert reply.answer.refs[0].passage_id == f"{selected}-p2-1"
+    assert reply.answer.refs[0].passage_id.startswith(f"{selected}-p2-1@")
     event = next(e for e in reply.events if e.tool == "passages")
     assert event.outcome == "ok" and event.retrieval.method == "embeddinggemma"
     assert event.retrieval.embedding_requests == 2
@@ -203,3 +203,24 @@ def test_fallback_keeps_citations_and_trace(tmp_path, paper, server):
     assert event.outcome == "ok" and event.retrieval.fallback_reason == "model_missing"
     assert "BM25 (fallback: model missing)" in retrieval_label(event)
     assert [e.tool for e in reply.events if e.kind == "tool"] == ["paper", "passages", "check_refs"]
+
+
+def test_expired_retrieval_cannot_fall_back_to_bm25(paper, monkeypatch):
+    from researchos.core import deadline
+    from researchos.core.providers.embedding import EmbeddingError
+
+    clock = Mock(return_value=0)
+    monkeypatch.setattr(deadline, "monotonic", clock)
+    request = Mock(model=MODEL, requests=0)
+    fallback = Mock()
+    monkeypatch.setattr("researchos.evidence.semantic.rank_bm25", fallback)
+
+    def expire():
+        clock.return_value = 3
+        raise EmbeddingError("timeout")
+
+    request.digest.side_effect = expire
+    with deadline.until(3), pytest.raises(TimeoutError):
+        Retriever(Settings(), request_factory=lambda _: request)(paper, "accuracy")
+    fallback.assert_not_called()
+    request.embed.assert_not_called()

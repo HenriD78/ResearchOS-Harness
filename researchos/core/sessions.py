@@ -7,13 +7,13 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from time import perf_counter
 from uuid import uuid4
 
 from pydantic import JsonValue, ValidationError
 
 from researchos.contracts import Answer, ConversationMessage, Event, Plan, Reply, Request, SessionTokens
 
+from . import deadline
 from .config import Settings
 from .events import LiveEvent, Observer, Stop
 from .history import history_tokens
@@ -22,7 +22,7 @@ from .session_entries import (
     OperationEnd, OperationStart, RunEnd,
 )
 from .tools.types import MutationIntent
-from .storage import storage_lock
+from .storage import private_open, storage_lock
 from .workspace import Workspace, digest
 
 
@@ -66,6 +66,7 @@ class SessionState:
     events: list[Event] = field(default_factory=list)
     checkpoints: list[Checkpoint] = field(default_factory=list)
     pending: OperationStart | None = None
+    active_seconds: float = 0
     compaction_attempted: bool = False
     input_tokens: int = 0
     output_tokens: int = 0
@@ -101,8 +102,11 @@ class SessionState:
 
     def apply(self, entry: Entry):
         if isinstance(entry, Message) and entry.role == "user":
+            self.active_seconds = entry.active_seconds
             self._begin(entry)
             return
+        require(entry.active_seconds >= self.active_seconds)
+        self.active_seconds = entry.active_seconds
         require(self.plan_id is not None and entry.planId == self.plan_id)
         if isinstance(entry, Approval):
             require(self.status in ("planned", "running") and entry.runId is not None)
@@ -222,19 +226,19 @@ class SessionInfo:
     status: str
 
 
-def _directory(settings: Settings, workspace: Workspace) -> Path:
-    root = settings.session_dir.resolve()
+def _directory(workspace: Workspace) -> Path:
+    root = workspace.session_dir
     return root if workspace.is_default else root / workspace.id
 
 
 def list_sessions(settings: Settings, workspace: Workspace) -> list[SessionInfo]:
     """Read this workspace's valid logs without taking a writer lock or repairing tails."""
     sessions = []
-    for path in _directory(settings, workspace).glob("*.jsonl"):
+    for path in _directory(workspace).glob("*.jsonl"):
         try:
             if path.is_symlink() or not path.is_file():
                 continue
-            with path.open("rb") as stream:
+            with private_open(path, "rb") as stream:
                 header = Header.model_validate_json(stream.readline(), strict=True)
             manager = SessionManager(settings, header.id, workspace)
             if manager.path != path:
@@ -252,11 +256,12 @@ def list_sessions(settings: Settings, workspace: Workspace) -> list[SessionInfo]
 class SessionManager:
     def __init__(self, settings: Settings, session_id: str, workspace: Workspace | None = None,
                  *, on_event: Observer | None = None):
-        self.started = perf_counter()
+        self.started = deadline.monotonic()
+        self._prior = 0.0
         self.settings = settings
         self.id = session_id
         self.workspace = workspace or Workspace(settings)
-        self.path = _directory(settings, self.workspace) / f"{fingerprint(session_id)}.jsonl"
+        self.path = _directory(self.workspace) / f"{fingerprint(session_id)}.jsonl"
         self.on_event = on_event
         self.state = SessionState()
         self.updated: datetime | None = None
@@ -278,14 +283,19 @@ class SessionManager:
             self._writing = True
             try:
                 self.load()
+                self._prior = self.state.active_seconds
+                if pending := self.state.pending:
+                    # No wall-clock estimate can separate a crashed call from restart wait.
+                    self._prior = max(self._prior, pending.active_seconds + pending.reserved_seconds)
                 yield
             finally:
                 self._writing = False
 
     @contextmanager
     def _session_lock(self):
-        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with self.path.with_suffix(".lock").open("a+b") as lock:
+        self.workspace.session_dir.mkdir(mode=0o700, exist_ok=True)
+        self.path.parent.mkdir(mode=0o700, exist_ok=True)
+        with private_open(self.path.with_suffix(".lock"), "a+b") as lock:
             try:
                 if os.name == "nt":
                     import msvcrt
@@ -303,7 +313,7 @@ class SessionManager:
         self.updated = None
         self._last_id = None
         try:
-            stream = self.path.open("r+b" if self._writing else "rb")
+            stream = private_open(self.path, "r+b" if self._writing else "rb")
         except FileNotFoundError:
             return
         seen = set()
@@ -324,6 +334,8 @@ class SessionManager:
                     require(header.id == self.id)
                     require(header.workspace_id == self.workspace.id
                             or (header.workspace_id is None and self.workspace.is_default))
+                    if self._writing and os.name == "posix":
+                        os.fchmod(stream.fileno(), 0o600)
                 else:
                     entry = ENTRY.validate_json(line, strict=True)
                     require(entry.parentId == self._last_id and entry.id not in seen)
@@ -341,12 +353,21 @@ class SessionManager:
         require(self._writing)
         try:
             data = (record.model_dump_json() + "\n").encode()
-            with self.path.open("ab") as stream:
+            with private_open(self.path, "ab") as stream:
                 stream.write(data)
                 stream.flush()
                 os.fsync(stream.fileno())
         except OSError as exc:
             raise SessionError("Session write failed.") from exc
+
+    def active_seconds(self) -> float:
+        return self._prior + (deadline.monotonic() - self.started)
+
+    def remaining(self) -> float:
+        seconds = self.settings.total_timeout_seconds - self.active_seconds()
+        if seconds <= 0:
+            raise Stop("Total investigation time budget exhausted. Create a new plan.")
+        return seconds
 
     def _append(self, kind, **fields):
         entry_id = uuid4().hex
@@ -355,7 +376,7 @@ class SessionManager:
         try:
             entry = ENTRY.validate_python(dict(
                 type=kind, id=entry_id, parentId=self._last_id, timestamp=datetime.now(UTC),
-                planId=plan_id, runId=run_id, **fields), strict=True)
+                planId=plan_id, runId=run_id, active_seconds=self.active_seconds(), **fields), strict=True)
         except ValidationError as exc:
             raise SessionError("Invalid session entry.") from exc
         # Validate the transition before committing. A failed write aborts this
@@ -366,6 +387,7 @@ class SessionManager:
         self._last_id = entry.id
 
     def begin(self, request: Request):
+        self._prior = 0.0
         if not self.path.exists() or self.path.stat().st_size == 0:
             self._write(Header(type="session", version=1, id=self.id, timestamp=datetime.now(UTC),
                                cwd=str(Path.cwd()), workspace_id=self.workspace.id))
@@ -379,7 +401,7 @@ class SessionManager:
 
     def _event(self, kind: str, message: str) -> Event:
         return Event(step=len(self.state.events) + 1, kind=kind, outcome=message,
-                     elapsed_ms=round((perf_counter() - self.started) * 1000, 3))
+                     elapsed_ms=round((deadline.monotonic() - self.started) * 1000, 3))
 
     def propose(self, plan: Plan, signature: str):
         event = self._event("planned", f"{plan.mode} awaits /run.")
@@ -407,9 +429,10 @@ class SessionManager:
         self.notify(LiveEvent("blocked", self.state.events[-1]))
 
     def start(self, position: int, signature: str, kind: str, tool: str | None, purpose: str,
-              path: str | None = None) -> Event:
+              path: str | None, reserved_seconds: float) -> Event:
         event = Event(step=len(self.state.events) + 1, kind=kind, tool=tool, outcome="started", path=path)
-        self._append("operation_start", event=event, position=position, purpose=purpose, signature=signature)
+        self._append("operation_start", event=event, position=position, purpose=purpose,
+                     signature=signature, reserved_seconds=reserved_seconds)
         self.notify(LiveEvent("tool_start" if tool else "model_start", event, purpose))
         return event
 

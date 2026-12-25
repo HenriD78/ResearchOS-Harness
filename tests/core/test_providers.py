@@ -1,7 +1,7 @@
 import json
 import os
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from pydantic import ValidationError
@@ -78,6 +78,11 @@ def google(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("GOOGLE_AI_STUDIO", raising=False)
     with patch("google.genai.Client") as client:
+        client.return_value.__enter__.return_value = client.return_value
+        aio = client.return_value.aio
+        aio.__aenter__.return_value = aio
+        aio.models.generate_content = AsyncMock()
+        aio.models.generate_content_stream = AsyncMock()
         yield client
 
 
@@ -89,7 +94,7 @@ def test_gemini_requires_key(google):
 
 def test_gemini_config_and_no_secrets(google):
     Path(".env").write_text("GOOGLE_AI_STUDIO = fake-secret\n")
-    generate = google.return_value.models.generate_content
+    generate = google.return_value.aio.models.generate_content
     generate.return_value = Mock(text='{"mode":"read"}', candidates=[Mock(finish_reason="STOP")],
                                  usage_metadata=None)
     client = provider(Settings(provider="gemini"))
@@ -106,7 +111,7 @@ def test_gemini_config_and_no_secrets(google):
 
 def test_gemini_bad_json_and_timeout(google, monkeypatch):
     monkeypatch.setenv("GOOGLE_AI_STUDIO", "fake-secret")
-    generate = google.return_value.models.generate_content
+    generate = google.return_value.aio.models.generate_content
     generate.side_effect = [
         Mock(text='{"mode":"forbidden"}', candidates=[Mock(finish_reason="STOP")],
              usage_metadata=None), TimeoutError(),
@@ -156,10 +161,15 @@ def test_local_truncated_stream(local, last):
     assert local.request.call_count == 2 and local.close.call_count == 2
 
 
+async def responses(items):
+    for item in items:
+        yield item
+
+
 def test_gemini_stream_and_usage(google, monkeypatch):
     monkeypatch.setenv("GOOGLE_AI_STUDIO", "fake-secret")
-    generate = google.return_value.models.generate_content_stream
-    generate.return_value = iter([
+    generate = google.return_value.aio.models.generate_content_stream
+    generate.return_value = responses([
         Mock(text='{"mode":', candidates=[Mock(finish_reason=None)], usage_metadata=None),
         Mock(text='"compare"}', candidates=[Mock(finish_reason="STOP")],
              usage_metadata=Mock(prompt_token_count=57, candidates_token_count=7)),
@@ -171,8 +181,79 @@ def test_gemini_stream_and_usage(google, monkeypatch):
     assert usage.get() == (57, 7)
     assert generate.call_args.kwargs["config"]["response_json_schema"] == Route.model_json_schema()
     assert not generate.call_args.kwargs["config"].get("automatic_continuation", False)
-    google.return_value.models.generate_content.assert_not_called()
-    generate.return_value = iter([Mock(text='{"mode":"read"}', candidates=[Mock(finish_reason=None)],
+    google.return_value.aio.models.generate_content.assert_not_called()
+    generate.return_value = responses([Mock(text='{"mode":"read"}', candidates=[Mock(finish_reason=None)],
                                        usage_metadata=None)])
     with pytest.raises(ProviderError):
         model.generate_stream("q", Route, pieces.append)
+
+
+def test_ollama_interrupts_stream_without_line_breaks(monkeypatch):
+    import socket
+    import time
+    from http.client import HTTPConnection
+    from threading import Event, Thread
+
+    client, server = socket.socketpair()
+    stop = Event()
+
+    def connect(connection):
+        connection.sock = client
+
+    def send():
+        with server:
+            server.settimeout(1)
+            try:
+                server.recv(4096)
+                server.sendall(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n")
+                for _ in range(200):
+                    server.sendall(b" ")
+                    if stop.wait(0.01):
+                        return
+            except OSError:
+                pass
+
+    monkeypatch.setattr(HTTPConnection, "connect", connect)
+    thread = Thread(target=send)
+    thread.start()
+    model = Ollama(Settings(timeout=0.15))
+    model._checked = True
+    start = time.monotonic()
+    try:
+        with pytest.raises(TimeoutError):
+            model.generate_stream("test", Route, lambda part: None)
+        assert time.monotonic() - start < 1
+    finally:
+        stop.set()
+        client.close()
+        thread.join(timeout=1)
+    assert not thread.is_alive()
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+def test_gemini_cancels_stalled_request(google, monkeypatch, streaming):
+    import asyncio
+
+    monkeypatch.setenv("GOOGLE_AI_STUDIO", "fake-secret")
+    aio = google.return_value.aio
+    stopped = Mock()
+
+    async def stalled(**kwargs):
+        try:
+            await asyncio.sleep(5)
+        finally:
+            stopped()
+
+    async def stream():
+        yield Mock(text='{"mode":', candidates=[], usage_metadata=Mock(
+            prompt_token_count=12, candidates_token_count=2))
+        await stalled()
+
+    aio.models.generate_content.side_effect = stalled
+    aio.models.generate_content_stream.return_value = stream()
+    model = Gemini(Settings(timeout=0.1))
+    with pytest.raises(TimeoutError):
+        model.generate_stream("test", Route, Mock() if streaming else None)
+    stopped.assert_called_once()
+    aio.__aexit__.assert_awaited_once()
+    assert usage.get() == ((12, 2) if streaming else (None, None))

@@ -23,6 +23,7 @@ class Entry(Record):
     timestamp: AwareDatetime
     planId: Identifier
     runId: Identifier | None
+    active_seconds: float = Field(default=0, ge=0)
 
 
 class Message(Entry):
@@ -53,6 +54,7 @@ class Approval(Entry):
 
 class OperationStart(Entry):
     type: Literal["operation_start"]
+    reserved_seconds: float = Field(default=0, ge=0)
     event: Event
     purpose: Literal["routing", "compaction", "skill"]
     position: int = Field(ge=0)

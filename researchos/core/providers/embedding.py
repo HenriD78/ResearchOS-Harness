@@ -2,12 +2,12 @@
 
 import json
 import math
-import socket
 from http.client import HTTPConnection, HTTPException
-from threading import Timer
 from time import monotonic
 
+from .. import deadline
 from ..config import Settings
+from .base import bounded_connection
 
 DIMENSIONS = 768
 
@@ -33,47 +33,34 @@ class EmbeddingRequest:
         remaining = self.deadline - monotonic()
         if remaining <= 0:
             raise EmbeddingError("timeout")
-        return remaining
+        return min(remaining, deadline.remaining())
 
     def _request(self, path, payload=None):
         connection = HTTPConnection("127.0.0.1", self.port, timeout=self.remaining())
-        timer = None
         try:
-            connection.connect()
-            sock = connection.sock
-
-            def interrupt():
-                # Interrupt a blocked header or body read, including a slow stream.
-                try:
-                    sock.shutdown(socket.SHUT_RDWR)
-                except OSError:
-                    pass
-
-            timer = Timer(self.remaining(), interrupt)
-            timer.daemon = True
-            timer.start()
-            if payload is None:
-                connection.request("GET", path)
-            else:
-                self.requests += 1
-                connection.request("POST", path, json.dumps(payload),
-                                   {"Content-Type": "application/json"})
-            response = connection.getresponse()
-            if response.status != 200:
-                reason = "model_missing" if path == "/api/embed" and response.status == 404 else "unavailable"
-                raise EmbeddingError(reason)
-            # Bound streaming reads by the shared deadline as well as socket inactivity.
-            parts = []
-            while True:
-                remaining = self.remaining()
-                if connection.sock is not None:
-                    connection.sock.settimeout(remaining)
-                part = response.read1(65536)
-                if not part:
-                    break
-                parts.append(part)
-            self.remaining()
-            data = json.loads(b"".join(parts))
+            with bounded_connection(connection, self.remaining):
+                if payload is None:
+                    connection.request("GET", path)
+                else:
+                    self.requests += 1
+                    connection.request("POST", path, json.dumps(payload),
+                                       {"Content-Type": "application/json"})
+                response = connection.getresponse()
+                if response.status != 200:
+                    reason = "model_missing" if path == "/api/embed" and response.status == 404 else "unavailable"
+                    raise EmbeddingError(reason)
+                # Bound streaming reads by the shared deadline as well as socket inactivity.
+                parts = []
+                while True:
+                    remaining = self.remaining()
+                    if connection.sock is not None:
+                        connection.sock.settimeout(remaining)
+                    part = response.read1(65536)
+                    if not part:
+                        break
+                    parts.append(part)
+                self.remaining()
+                data = json.loads(b"".join(parts))
         except TimeoutError:
             raise EmbeddingError("timeout") from None
         except (OSError, HTTPException):
@@ -82,10 +69,6 @@ class EmbeddingRequest:
         except ValueError:
             self.remaining()
             raise EmbeddingError("invalid_response") from None
-        finally:
-            if timer is not None:
-                timer.cancel()
-            connection.close()
         if not isinstance(data, dict) or data.get("error"):
             raise EmbeddingError("invalid_response")
         return data

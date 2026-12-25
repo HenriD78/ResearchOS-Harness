@@ -6,6 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from researchos.contracts import MissingDependencyError, Paper, Passage, ToolError
+from researchos.core import deadline
 
 MAX_CHARS = 1200    # longest passage before splitting at a sentence
 PARAGRAPH = 200     # shorter blocks are headings, captions or table rows
@@ -106,23 +107,25 @@ def _pages(path: Path, digest: str) -> tuple[tuple[str, ...], ...]:
     # Expand ligatures: a reader searching the page types "fi", not U+FB01.
     flags = pymupdf.TEXT_PRESERVE_WHITESPACE | pymupdf.TEXT_MEDIABOX_CLIP
     try:
-        content = path.read_bytes()
+        with path.open("rb") as stream:
+            content = b"".join(deadline.chunks(stream))
         if hashlib.sha256(content).hexdigest() != digest:
             raise ToolError("NO_TEXT")
         with pymupdf.open(stream=content, filetype="pdf") as document:
             if document.needs_pass:
                 raise ToolError("NO_TEXT")
-            return tuple(
-                tuple(chunk([_clean(block[4]) if block[6] == 0 else ""
-                             for block in page.get_text("blocks", flags=flags)]))
-                for page in document
-            )
+            pages = []
+            for page in document:
+                deadline.remaining()
+                blocks = page.get_text("blocks", flags=flags)
+                pages.append(tuple(chunk([_clean(b[4]) if b[6] == 0 else "" for b in blocks])))
+            return tuple(pages)
     except (RuntimeError, ValueError):  # PyMuPDF errors derive from these.
         raise ToolError("NO_TEXT") from None
 
 
 def load(paper: Paper) -> list[Passage]:
-    """All passages in reading order. IDs depend only on the paper ID and the file."""
+    """All passages in reading order. IDs bind the document version and extracted span."""
     return load_versioned(paper)[0]
 
 
@@ -131,15 +134,23 @@ def load_versioned(paper: Paper) -> tuple[list[Passage], str]:
     try:
         path = paper.pdf_path.resolve(strict=True)
         with path.open("rb") as source:
-            digest = hashlib.file_digest(source, "sha256").hexdigest()
+            hasher = hashlib.sha256()
+            for data in deadline.chunks(source):
+                hasher.update(data)
+            digest = hasher.hexdigest()
         pages = _pages(path, digest)
+    except TimeoutError:
+        raise
     except OSError:
         raise ToolError("NO_TEXT") from None
-    found = [
-        Passage(id=f"{paper.id}-p{number}-{index}", paper_id=paper.id, page=number, text=text)
-        for number, chunks in enumerate(pages, 1)
-        for index, text in enumerate(chunks, 1)
-    ]
+    digest_bytes = bytes.fromhex(digest)
+    found = []
+    for number, chunks in enumerate(pages, 1):
+        deadline.remaining()
+        for index, text in enumerate(chunks, 1):
+            version = hashlib.sha256(digest_bytes + text.encode()).hexdigest()[:32]
+            found.append(Passage(id=f"{paper.id}-p{number}-{index}@{version}",
+                                 paper_id=paper.id, page=number, text=text))
     if not any(c.isalpha() for p in found for c in p.text):
         raise ToolError("NO_TEXT")
     return found, digest

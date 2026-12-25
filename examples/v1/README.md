@@ -56,8 +56,10 @@ clarification. Send the complete revised question and IDs with another plan requ
 
 ### Live updates
 
-Use `controller = build_cli(workspace=...)` from `researchos.bootstrap` for the
-workspace PDF adapter. The terminal runs `controller.handle(request, on_event=callback)`.
+With installed plugins, `build()`, `build_cli()` and the cached `handle()` all enable
+workspace PDF lookup. Pass `workspace_pdfs=False` to `build()` to disable it.
+Injected plugins keep their own lookup unless you set `workspace_pdfs=True`.
+The terminal runs `controller.handle(request, on_event=callback)`.
 The optional synchronous callback receives a `LiveEvent` when a plan is ready, an
 operation starts or ends, generation progresses, a claim passes checks, a retry or
 checkpoint is used, or a request finishes. Progress counts describe received characters.
@@ -77,6 +79,9 @@ structured drafts and excerpts.
 `controller.list_sessions()` returns workspace-local IDs, first-question titles,
 last activity timestamps and statuses, newest first. It reads logs without repairing
 incomplete tails. The CLI's `--demo` sessions use a separate `demo/` subdirectory.
+Both modes protect the entire session tree from workspace tools and PDF selection.
+On POSIX, new private directories use mode `0700` and logs and locks use `0600`.
+A writer also restricts existing logs when reopening them.
 
 ## Conversation history
 
@@ -223,8 +228,22 @@ See the [shared synthetic fixtures](../../researchos/demo/fixtures.py) for examp
 
 Raise `ToolError("NOT_FOUND")`, `ToolError("NO_TEXT")`, `ToolError("INSUFFICIENT")`
 or `ToolError("TRANSIENT")` for expected tool failures. A transient fault or
-`TimeoutError` can consume one retry shared by the entire run. Tools must enforce
-their own I/O deadlines. The configured timeout applies to model requests.
+`TimeoutError` can consume one retry shared by the entire run.
+
+The default `total_timeout_seconds` is 240 seconds of active time across routing,
+execution, summaries, corrections and retries. Approval and restart waits are excluded.
+Private JSONL records save elapsed time and reserve each attempt's maximum duration.
+After a crash, an unfinished attempt costs its full reservation. Completed results
+still replay, including those from previous releases. Changes to timeouts or the
+reading plugin require a fresh plan for older unfinished work.
+
+Each attempt gets at most the time left in the investigation. Model calls have a
+180-second ceiling (`timeout`), tools 30 seconds (`tool_timeout_seconds`) and
+embedding retrieval 15 seconds (`embedding_timeout`). Local checks run between
+pages, batches and file chunks and before atomic replacement. A blocking native
+operation can overrun its limit until it returns. Use
+`researchos.core.deadline.remaining()` to bound I/O in additional tools.
+
 Plugins are trusted Python code. The context checks calls through the API and
 provides no OS sandbox. Route file mutations through the shared tools and keep direct
 provider calls out of skills.

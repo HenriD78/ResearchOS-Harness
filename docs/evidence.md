@@ -18,10 +18,12 @@ ctx.call("check_refs", refs=[ref], passages=found)
 | `check_refs(refs, passages)` | `True` only if every reference matches a supplied passage. |
 
 - **Pages** are one-based positions in the PDF file. They can differ from the printed number.
-- **Passage IDs** look like `P01-p8-3`: paper, page, position on the page. They stay the
-  same until the PDF file, the chunking code or the PyMuPDF version changes.
-  Workspace PDFs use short labels such as `p8-3` in the reading prompt. Verification
-  resolves each label to the original passage ID before recording the citation.
+- **Passage IDs** combine paper ID, page, position and a version suffix. The suffix
+  after `@` is the first 32 hex digits of SHA-256 over the binary PDF digest followed
+  by the UTF-8 passage text. Replacing the document or changing the extracted span
+  invalidates old references. Prompts use `P01-p8-3` for catalog papers and `p8-3`
+  for workspace PDFs. Verification resolves these labels against the current retrieval.
+  Completed sessions retain their original citations.
 - **"page 5" in a query** limits retrieval to that page. A page past the end returns nothing.
 - **An empty list** means there are no eligible passages, or BM25 found no shared content
   words. The controller ends the run with `insufficient`.
@@ -45,8 +47,10 @@ Models often change a dash, a capital or a line-end hyphen when they copy. Call
    Reference-list entries get 20% of their BM25 score. Page-only and summary queries without
    content words retain their existing reading-order behavior.
 3. The skill makes one model call with the four passages. It withholds a claim if the quote
-   is not in the named passage, is shorter than three words, lacks a number that the
-   statement reports, or is a table row of three or more bare numbers. If no claim survives,
+   is absent from the named passage, is shorter than three words, lacks a reported
+   quantity with its sign and unit, or is a table row of three or more bare numbers.
+   Drafts and completed previews use the same checks. Equivalent spellings such as
+   `ms` and `milliseconds` are accepted. Numbers in questions cannot supply evidence. If no claim survives,
    the model gets one more attempt. For a broad question, it can answer the parts supported
    by the retrieved passages.
 4. `check_refs` runs through the controller on the surviving references.

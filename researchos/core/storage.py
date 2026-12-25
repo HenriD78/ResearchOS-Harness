@@ -3,6 +3,7 @@
 import os
 import re
 import shutil
+import stat
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -10,6 +11,27 @@ from .config import DEFAULT_WORKSPACE, NAMED_WORKSPACES
 from .events import Stop
 
 _HASH = re.compile(r"[0-9a-f]{64}")
+
+
+def private_open(path: Path, mode: str):
+    """Check the opened descriptor before reading, appending or changing permissions."""
+    def opener(name, flags):
+        if path.parent.resolve() != path.parent or path.is_symlink():
+            raise OSError("Linked private path.")
+        flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        fd = os.open(name, flags, 0o600)
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise OSError("Unsafe private file.")
+            if os.name == "posix" and "a" in mode and stat.S_IMODE(info.st_mode) != 0o600:
+                os.fchmod(fd, 0o600)
+            return fd
+        except BaseException:
+            os.close(fd)
+            raise
+
+    return open(path, mode, opener=opener)
 
 
 @contextmanager

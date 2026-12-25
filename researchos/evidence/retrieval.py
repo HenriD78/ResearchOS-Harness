@@ -5,6 +5,7 @@ import re
 from collections import Counter
 
 from researchos.contracts import Paper, Passage, RetrievalInfo
+from researchos.core import deadline
 from researchos.core.events import retrieval_info
 
 from .pdf import load
@@ -47,6 +48,7 @@ def _bibliography(found: list[Passage]) -> set[str]:
     """Reference lists repeat topic words but report no findings of the paper."""
     seen, ids = False, set()
     for passage in found:
+        deadline.remaining()
         seen = seen or bool(REFERENCES.match(passage.text))
         if seen and YEAR.search(passage.text):
             ids.add(passage.id)
@@ -66,7 +68,10 @@ def passages(paper: Paper, query: str, k: int = 4) -> list[Passage]:
 
 def rank_bm25(found: list[Passage], query: str, k: int) -> list[Passage]:
     bibliography = _bibliography(found)
-    documents = [Counter(terms(p.text)) for p in found]
+    documents = []
+    for passage in found:
+        deadline.remaining()
+        documents.append(Counter(terms(passage.text)))
 
     pages = {int(n) for n in PAGE.findall(query)}
     allowed = [i for i, p in enumerate(found) if not pages or p.page in pages]
@@ -75,9 +80,13 @@ def rank_bm25(found: list[Passage], query: str, k: int) -> list[Passage]:
         return [found[i] for i in allowed[:k]]
 
     average = sum(d.total() for d in documents) / len(documents) or 1
-    frequency = {t: sum(t in d for d in documents) for t in wanted}
+    frequency = {}
+    for term in wanted:
+        deadline.remaining()
+        frequency[term] = sum(term in d for d in documents)
     ranked = []
     for i in allowed:
+        deadline.remaining()
         document = documents[i]
         length = K1 * (1 - B + B * document.total() / average)
         # fsum is exact, so set ordering cannot change a score between processes.

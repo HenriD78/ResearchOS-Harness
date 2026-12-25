@@ -1,5 +1,8 @@
+import socket
 from collections.abc import Callable
+from contextlib import contextmanager
 from contextvars import ContextVar
+from threading import Timer
 from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel
@@ -8,6 +11,34 @@ from ..config import Settings
 
 # Isolate token counts across simultaneous client threads.
 usage: ContextVar[tuple[int | None, int | None]] = ContextVar("usage", default=(None, None))
+
+
+@contextmanager
+def bounded_connection(connection, remaining):
+    """Interrupt even a continuous HTTP stream when its absolute deadline expires."""
+    timer = None
+    try:
+        connection.connect()
+        sock = connection.sock
+
+        def interrupt():
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+        timer = Timer(remaining(), interrupt)
+        timer.daemon = True
+        timer.start()
+        try:
+            yield
+        finally:
+            # Shutdown can surface as EOF, a truncated response or a socket error.
+            remaining()
+    finally:
+        if timer is not None:
+            timer.cancel()
+        connection.close()
 
 
 class ModelProvider(Protocol):

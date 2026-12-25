@@ -76,17 +76,22 @@ class Controller:
                                             lambda: self.provider.generate(prompt, Route), routing=True)
 
                 plan = route(request, state.selected, classify, ranked=state.ranked)
-                session.propose(plan, self._signature(plan))
+                signature = self._signature(plan)
+                session.remaining()
+                session.propose(plan, signature)
             else:
                 plan = state.plan
                 if state.signature != self._signature(plan):
                     raise Stop("Configuration or skill changed. Create a new plan.")
                 session.close_interrupted_attempt(recover_mutation=True)
                 execution = Execution(session, self.settings)
+                session.remaining()
                 session.approve()
+                session.remaining()
                 ctx = SkillContext(plan, self.registry, execution, self.provider)
                 skill = self.registry.skills[plan.mode]
                 answer = ctx.validate(skill.execute(plan.model_copy(deep=True), ctx))
+                session.remaining()
                 session.end("done", "Completed.", answer)
         except Stop as exc:
             session.close_interrupted_attempt()

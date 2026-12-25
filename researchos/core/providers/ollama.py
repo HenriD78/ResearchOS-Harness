@@ -6,8 +6,9 @@ from http.client import HTTPConnection, HTTPException
 
 from pydantic import BaseModel
 
+from .. import deadline
 from ..config import Settings
-from .base import ProviderError, usage
+from .base import ProviderError, bounded_connection, usage
 
 
 class Ollama:
@@ -16,24 +17,23 @@ class Ollama:
         self._checked = False
 
     def _request(self, path: str, payload: dict | None = None, on_text=None) -> dict:
-        conn = HTTPConnection("127.0.0.1", self.settings.ollama_port, timeout=self.settings.timeout)
+        conn = HTTPConnection("127.0.0.1", self.settings.ollama_port, timeout=deadline.remaining())
         try:
-            if payload is None:
-                conn.request("GET", path)
-            else:
-                conn.request("POST", path, json.dumps(payload), {"Content-Type": "application/json"})
-            response = conn.getresponse()
-            if response.status != 200:
-                raise ProviderError(f"Ollama returned HTTP {response.status}.")
-            if on_text is not None:
-                return self._stream(response, on_text)
-            body = json.loads(response.read())
+            with bounded_connection(conn, deadline.remaining):
+                if payload is None:
+                    conn.request("GET", path)
+                else:
+                    conn.request("POST", path, json.dumps(payload), {"Content-Type": "application/json"})
+                response = conn.getresponse()
+                if response.status != 200:
+                    raise ProviderError(f"Ollama returned HTTP {response.status}.")
+                if on_text is not None:
+                    return self._stream(response, on_text)
+                body = json.loads(response.read())
         except TimeoutError:
             raise
         except (HTTPException, OSError, ValueError):
             raise ProviderError("Check the local Ollama server and port.") from None
-        finally:
-            conn.close()
         if not isinstance(body, dict) or body.get("error"):
             raise ProviderError("Invalid Ollama response.")
         return body
@@ -42,6 +42,7 @@ class Ollama:
     def _stream(response, on_text):
         pieces = []
         for line in response:
+            deadline.remaining()
             if not line.strip():
                 continue
             chunk = json.loads(line)
@@ -73,6 +74,10 @@ class Ollama:
 
     def generate_stream[T: BaseModel](self, prompt: str, schema: type[T],
                                       on_text: Callable[[str], None] | None) -> T:
+        with deadline.until(deadline.monotonic() + self.settings.timeout):
+            return self._generate(prompt, schema, on_text)
+
+    def _generate(self, prompt, schema, on_text):
         if not self._checked:
             self._check()
         body = self._request("/api/chat", {

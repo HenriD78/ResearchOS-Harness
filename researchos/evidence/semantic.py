@@ -6,6 +6,7 @@ from itertools import batched
 from threading import Lock
 
 from researchos.contracts import Paper, Passage, RetrievalInfo
+from researchos.core import deadline
 from researchos.core.config import Settings
 from researchos.core.events import retrieval_info
 from researchos.core.providers.embedding import EmbeddingError, EmbeddingRequest
@@ -34,6 +35,7 @@ class Retriever:
             retrieval_info.set(RetrievalInfo(method="bm25"))
             return rank_bm25(found, query, k)
 
+        deadline.remaining()
         request = self.request_factory(self.settings)
         model_digest = None
         try:
@@ -47,7 +49,10 @@ class Retriever:
                 if vectors is not None:
                     self.cache.move_to_end(key)
             if vectors is None:
-                vectors = [v for batch in batched(texts, 16) for v in request.embed(list(batch))]
+                vectors = []
+                for batch in batched(texts, 16):
+                    deadline.remaining()
+                    vectors.extend(request.embed(list(batch)))
                 request.remaining()
                 # Publish only a fully built index, even with concurrent callers.
                 with self.lock:
@@ -55,10 +60,12 @@ class Retriever:
                     self.cache.move_to_end(key)
                     while len(self.cache) > 12:
                         self.cache.popitem(last=False)
+            deadline.remaining()
             question, = request.embed([QUERY_PREFIX + content_query])
             ranked = sorted(allowed, key=lambda i: -math.sumprod(question, vectors[i]))
             request.remaining()
         except EmbeddingError as exc:
+            deadline.remaining()
             retrieval_info.set(RetrievalInfo(method="bm25", model=request.model, digest=model_digest,
                                              embedding_requests=request.requests, fallback_reason=exc.reason))
             return rank_bm25(found, query, k)

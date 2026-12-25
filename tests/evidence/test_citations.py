@@ -57,3 +57,18 @@ def test_published_samples():
     assert check_refs([Ref(**r) for r in sample["valid_refs"]], found)
     for bad in sample["invalid_refs"]:
         assert not check_refs([Ref(**bad)], found), bad
+
+
+@pytest.mark.parametrize("text,quote", [
+    ("Change was −3% overall", "3% overall"), ("Change was - 3% overall", "3% overall"),
+    ("Change was +3% overall", "3% overall"), ("Change was −3%", "Change was 3%"),
+    ("Accuracy was 84%", "Accuracy was 84"), ("It took 90 ms", "It took 90"),
+    ("It took .25 seconds", "25 seconds"), ("It took 1e-3 s", "3 s"),
+])
+def test_quotes_cannot_cut_quantities(text, quote):
+    assert locate(quote, text) is None
+    assert not check_refs([ref(quote)], [PASSAGE.model_copy(update={"text": text})])
+
+
+def test_minus_sign_is_preserved_in_source_wording():
+    assert locate("-3% overall", "Change was − 3% overall") == "− 3% overall"

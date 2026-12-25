@@ -12,7 +12,9 @@ passages supplied with the question.
      as `p3-3` are complete IDs for this response. Use these labels instead of
      paper IDs or IDs from conversation history.
    - Copy a short continuous `quote` of at least four words exactly from the passage.
-   - Write the `statement` as one concise sentence. Include only numbers in the quote.
+   - Write the `statement` as one concise sentence. Copy every
+     quantity from the quote with its exact sign and unit. Never add a percent sign,
+     convert units, or use a number supported only by the question.
 3. If no passage supports even a partial answer, set `answered` to false and leave
    `claims` empty. This is a correct and useful result. Never guess.
 

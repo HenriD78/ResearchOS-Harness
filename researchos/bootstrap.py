@@ -33,16 +33,18 @@ def _installed(settings):
 
 def build(settings: Settings | None = None, *, plugins: Iterable[Plugin] | None = None,
           model: ModelProvider | None = None, workspace: Path | str | None = None,
-          workspace_pdfs: bool = False) -> Controller:
+          workspace_pdfs: bool | None = None) -> Controller:
     return _build(settings, plugins, model, workspace, workspace_pdfs, demo=False)
 
 
 def _build(settings, plugins, model, workspace, workspace_pdfs, *, demo):
-    settings = settings or Settings.load()
+    settings = Settings.model_validate(settings) if settings is not None else Settings.load()
     if workspace is not None:
         settings = settings.model_copy(update={"workspace_dir": Path(workspace)})
     folder = Workspace(settings, explicit=workspace is not None, demo=demo)
     settings = settings.model_copy(update={"workspace_dir": folder.root, "session_dir": folder.session_dir})
+    if workspace_pdfs is None:
+        workspace_pdfs = plugins is None
     plugins = _installed(settings) if plugins is None else plugins
     if workspace_pdfs:
         from .core.catalog import with_workspace_pdfs
@@ -57,7 +59,7 @@ def build_cli(settings: Settings | None = None, *, workspace: Path | None = None
         from .demo import OfflineModel, plugins
 
         return _build(settings, plugins(), OfflineModel(), workspace, workspace_pdfs=False, demo=True)
-    return build(settings, workspace=workspace, workspace_pdfs=True)
+    return build(settings, workspace=workspace)
 
 
 @cache

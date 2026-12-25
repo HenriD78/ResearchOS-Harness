@@ -60,8 +60,8 @@ def test_answer_cites_the_page_and_the_exact_excerpt(ask):
     reply = run()
     assert reply.status == "done"
     ref, = reply.answer.refs
-    assert (ref.paper_id, ref.passage_id, ref.page, ref.quote) == (
-        "P01", "P01-p2-1", 2, "The method reaches 84% accuracy")
+    assert (ref.paper_id, ref.page, ref.quote) == ("P01", 2, "The method reaches 84% accuracy")
+    assert ref.passage_id.startswith("P01-p2-1@") and ref.passage_id not in model.prompts[0]
     assert "[1]" in reply.answer.markdown and "PDF page 2" in reply.answer.markdown
     assert tools(reply) == ["paper", "passages", "check_refs"]
     assert "# Deep Paper Understanding" in model.prompts[0] and "P01-p2-1" in model.prompts[0]
@@ -94,10 +94,11 @@ def test_table_row_without_columns_is_withheld(ask, tmp_path):
     pdf = write_pdf(tmp_path / "t.pdf", [["Table 1: Success rate (%) by task.", "Method Pick Clean Heat",
                                           "ReAct 92 58 96", "Single 71.0"]])
     row = {"statement": "ReAct reaches 96% on Clean.", "passage_id": "P01-p1-1", "quote": "ReAct 92 58 96"}
-    single = {"statement": "Single reaches 71.0%.", "passage_id": "P01-p1-1",
+    single = {"statement": "Single reaches 71.0.", "passage_id": "P01-p1-1",
               "quote": "96 Single 71.0"}
-    run, _ = ask(reading(row, single), pdf=pdf)
+    run, _ = ask(reading(row, single, single | {"statement": "Single reaches 71.0%."}), pdf=pdf)
     reply = run("What is the success rate by task?")
+    assert "71.0%" not in reply.answer.markdown and "Withheld 2" in reply.answer.markdown
     assert reply.status == "done" and [r.quote for r in reply.answer.refs] == ["96 Single 71.0"]
 
 
@@ -127,7 +128,7 @@ def test_workspace_labels_resolve_to_exact_sources_in_stream_and_answer():
     from researchos.read.skill import _prompt, preview, preview_draft
 
     paper_id = "pdf:69c52bc-207b2e-18ebea15a5fafe0c:papers/a.pdf"
-    passage = Passage(id=paper_id + "-p2-1", paper_id=paper_id, page=2,
+    passage = Passage(id=paper_id + "-p2-1@" + "a" * 32, paper_id=paper_id, page=2,
                       text="The method reaches 84% accuracy on the test split.")
     excerpts = [passage]
     prompt = _prompt(QUESTION, "Synthetic", excerpts, [])
@@ -203,3 +204,97 @@ def test_offline_demo_shows_success_and_failure():
     out = subprocess.run([sys.executable, "-m", "examples.reading.demo"], check=True,
                          capture_output=True, encoding="utf-8").stdout
     assert "status: done" in out and "status: insufficient" in out
+
+
+@pytest.mark.parametrize("source,reported,valid", [
+    ("84%", "99%", False), ("84%", "84 percent", True), ("84 percent", "84 %", True),
+    ("−3%", "+3%", False), ("−3%", "3%", False), ("−3%", "- 3 %", True),
+    ("71.0", "71.0%", False), ("71.0", "71.0 kg", False), ("71.0%", "71.0", False),
+    ("90", "$90", False), ("90", "90 €", False),
+    ("90 ms", "90 s", False), ("90 ms", "90 milliseconds", True),
+    ("90 ms", "0.09 seconds", False), ("90 ms", "90ms", True),
+    ("0.84%", "84%", False), ("1.5e−3 s", "1.5e+3 s", False),
+])
+def test_quantity_checks_in_previews_and_answer(source, reported, valid):
+    import json
+    from unittest.mock import Mock
+    from researchos.contracts import Passage, Plan
+    from researchos.read.skill import Reading, execute, preview, preview_draft
+
+    text = f"The result was {source}."
+    claim = {"passage_id": "p", "quote": text, "statement": f"They report {reported} in testing."}
+    raw = json.dumps(reading(claim))
+    question = f"Did they report {reported}?"
+    passages = [Passage(id="p", paper_id="P01", page=1, text=text)]
+    draft = preview_draft(raw[:raw.index("testing")], question, passages)
+    assert bool(draft) == valid
+    assert bool(preview(raw, question, passages)) == valid
+    ctx = Mock()
+    ctx.call.side_effect = [Mock(id="P01", title="Test"), passages, True]
+    ctx.generate.return_value = Reading.model_validate(reading(claim))
+    answer = execute(Plan(mode="read", question=question, paper_ids=["P01"]), ctx)
+    assert bool(answer.refs) == valid
+    assert ctx.generate.call_count == (1 if valid else 2)
+    if not valid:
+        assert answer.verdict == "insufficient" and reported not in answer.markdown
+
+
+def test_question_number_is_withheld_then_corrected(ask):
+    run, model = ask(reading(GOOD | {"statement": "Accuracy was 99%."}), reading(GOOD))
+    reply = run("Was accuracy 99%?")
+    assert reply.status == "done" and "99%" not in reply.answer.markdown
+    assert len(model.prompts) == 2 and "quantities: 99%" in model.prompts[1]
+
+
+def test_workspace_entry_points_and_historical_replay(tmp_path, monkeypatch):
+    import json
+    from researchos import bootstrap
+    from researchos.core.catalog import pdf_id
+
+    monkeypatch.chdir(tmp_path)
+    write_pdf(tmp_path / "a.pdf", PAGES)
+    settings = Settings(workspace_dir=tmp_path, session_dir=tmp_path / "sessions", retrieval="bm25")
+    model = Model(*[reading(GOOD | {"passage_id": "p2-1"})] * 3)
+    monkeypatch.setattr(Settings, "load", lambda: settings)
+    monkeypatch.setattr(bootstrap, "provider", lambda settings: model)
+    bootstrap._default.cache_clear()
+    api = build(settings)
+    selected = pdf_id(api.registry.workspace, "a.pdf")
+    plan = Request(session_id="api", action="plan", question=QUESTION, mode="read", paper_ids=[selected])
+    try:
+        replies = []
+        for sid, handle in (("api", api.handle), ("cli", bootstrap.build_cli(settings).handle),
+                            ("public", bootstrap.handle)):
+            proposed = handle(plan.model_copy(update={"session_id": sid}))
+            assert proposed.status == "planned"
+            reply = handle(Request(session_id=sid, action="run"))
+            assert reply.status == "done"
+            replies.append((reply.plan, reply.answer))
+        assert replies[0] == replies[1] == replies[2] and len(model.prompts) == 3
+    finally:
+        bootstrap._default.cache_clear()
+
+    assert "paper" not in build(settings, workspace_pdfs=False).registry.tools
+    assert "paper" not in build(settings, plugins=[read.plugin()]).registry.tools
+    assert "paper" in build(settings, plugins=[read.plugin()], workspace_pdfs=True).registry.tools
+    demo = bootstrap.build_cli(settings, demo=True)
+    assert demo.handle(Request(session_id="api", action="resume")).status == "needs_input"
+    assert demo.registry.skills["read"].version == "demo-1"
+
+    # A previous release stored short IDs and no timing fields.
+    log = next(path for path in settings.session_dir.rglob("*.jsonl")
+               if json.loads(path.read_text().splitlines()[0])["id"] == "api")
+    old_id = selected + "-p2-1"
+    lines = log.read_text().replace(replies[0][1].refs[0].passage_id, old_id).splitlines()
+    entries = [json.loads(line) for line in lines]
+    for entry in entries:
+        entry.pop("active_seconds", None)
+        entry.pop("reserved_seconds", None)
+        if entry.get("plan"):
+            entry["signature"] = "previous-version"
+    log.write_text("".join(json.dumps(entry) + "\n" for entry in entries))
+    write_pdf(tmp_path / "a.pdf", [["New document."]])
+    for action in ("resume", "run"):
+        old = build(settings).handle(Request(session_id="api", action=action))
+        assert old.status == "done" and old.answer.refs[0].passage_id == old_id
+    assert len(model.prompts) == 3

@@ -263,3 +263,82 @@ def test_old_default_conversation_and_pending_permission_change(tmp_path):
     assert restored.handle(request("done", "resume")).messages
     pending = restored.handle(request("pending", "run"))
     assert pending.status == "error" and "new plan" in pending.answer.markdown
+
+
+def test_both_modes_protect_the_entire_session_tree(folders):
+    from researchos.bootstrap import build_cli
+    from researchos.core.events import Stop
+
+    _, left, right = folders
+    private = left / "private"
+    private.mkdir()
+    alias = right / "sessions"
+    alias.symlink_to(private, target_is_directory=True)
+    settings = Settings(session_dir=alias, workspace_dir=left)
+    controllers = [build_cli(settings, demo=demo) for demo in (False, True)]
+    for controller in controllers:
+        assert controller.handle(request("s", question="/read P01 score")).status == "planned"
+        (controller.registry.workspace.session_dir / "hidden.pdf").touch()
+    logs = list(private.rglob("*.jsonl"))
+    assert len(logs) == 2
+    (left / "public.pdf").touch()
+    for controller in controllers:
+        workspace = controller.registry.workspace
+        assert workspace.list_papers() == ["public.pdf"]
+        for log in logs:
+            for writing in (False, True):
+                with pytest.raises(Stop, match="private|Private"):
+                    workspace.path(log.relative_to(left).as_posix(), writing=writing)
+
+
+def test_private_permissions_and_writer_reopen(folders):
+    import os
+    from researchos.bootstrap import build_cli
+
+    if os.name != "posix":
+        pytest.skip("POSIX modes")
+    settings, left, _ = folders
+    shared = settings.session_dir
+    shared.mkdir()
+    shared.chmod(0o755)
+    unrelated = shared / "other.jsonl"
+    unrelated.touch()
+    unrelated.chmod(0o644)
+    ctl = build_cli(settings, workspace=left, demo=True)
+    assert ctl.handle(request("s")).status == "planned"
+    log, = (shared / "demo").rglob("*.jsonl")
+    assert all(path.stat().st_mode & 0o777 == 0o700 for path in (log.parent, log.parent.parent))
+    assert all(path.stat().st_mode & 0o777 == 0o600 for path in (log, log.with_suffix(".lock")))
+    log.chmod(0o644)
+    assert ctl.handle(request("s", "resume")).status == "planned"
+    assert log.stat().st_mode & 0o777 == 0o644
+    assert ctl.handle(request("s", "run")).status == "done"
+    assert log.stat().st_mode & 0o777 == 0o600
+    assert shared.stat().st_mode & 0o777 == 0o755
+    assert unrelated.stat().st_mode & 0o777 == 0o644
+
+
+@pytest.mark.parametrize("kind", ["symlink", "hardlink", "fifo", "lock"])
+def test_unsafe_session_files_are_rejected(tmp_path, kind):
+    import os
+
+    settings = Settings(session_dir=tmp_path)
+    ctl = build(settings, plugins=plugins())
+    assert ctl.handle(request("s")).status == "planned"
+    log, = tmp_path.glob("*.jsonl")
+    path = log.with_suffix(".lock") if kind == "lock" else log
+    target = path.rename(tmp_path / "other")
+    original = target.read_bytes()
+    if kind == "fifo":
+        if not hasattr(os, "mkfifo"):
+            pytest.skip("No FIFO support")
+        os.mkfifo(path)
+    elif kind == "hardlink":
+        path.hardlink_to(target)
+    else:
+        path.symlink_to(target)
+    if kind != "lock":
+        assert ctl.handle(request("s", "resume")).status == "error"
+        assert not ctl.list_sessions()
+    assert ctl.handle(request("s", "run")).status == "error"
+    assert target.read_bytes() == original

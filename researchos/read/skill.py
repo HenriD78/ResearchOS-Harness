@@ -8,9 +8,9 @@ from pydantic_core import from_json
 
 from researchos.contracts import Answer, Context, Passage, Plan, Record, Ref
 from researchos.evidence import locate, supported
+from researchos.evidence.citations import QUANTITY, quantities
 
 MIN_QUOTE_WORDS = 3
-NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 # Three bare values in a row: a table line whose column headers were lost in extraction.
 TABLE_ROW = re.compile(r"(?<!\S)(?:\d+(?:[.,]\d+)*%?\s+){2}\d+(?:[.,]\d+)*%?(?!\S)")
 
@@ -28,9 +28,10 @@ class Reading(Record):
 
 def _source_id(passage: Passage) -> str:
     # Workspace IDs contain file-version hashes that small models struggle to copy.
+    label = re.sub(r"@[0-9a-f]{32}$", "", passage.id)
     if passage.paper_id.startswith("pdf:"):
-        return passage.id.removeprefix(passage.paper_id + "-")
-    return passage.id
+        return label.removeprefix(passage.paper_id + "-")
+    return label
 
 
 def _sources(passages: list[Passage]) -> dict[str, Passage]:
@@ -50,7 +51,7 @@ def _prompt(question: str, title: str, passages: list[Passage], rejected: list[s
     return prompt
 
 
-def _verify(claim: Claim, by_id: dict[str, Passage], question: str) -> tuple[Ref | None, str]:
+def _verify(claim: Claim, by_id: dict[str, Passage]) -> tuple[Ref | None, str]:
     """Return a reference in the source's own words, or the reason to withhold the claim."""
     passage = by_id.get(claim.passage_id)
     if passage is None:
@@ -65,10 +66,10 @@ def _verify(claim: Claim, by_id: dict[str, Passage], question: str) -> tuple[Ref
     if TABLE_ROW.search(quote):
         return None, f"Columns of this table row cannot be checked: {quote[:200]!r}."
     # Check the quote, not the passage: a value from another table row is a wrong answer.
-    known = set(NUMBER.findall(quote)) | set(NUMBER.findall(question))
-    missing = [n for n in NUMBER.findall(claim.statement) if n not in known]
+    missing = set(quantities(claim.statement)) - set(quantities(quote))
     if missing:
-        return None, f"The quote does not contain these numbers: {', '.join(missing)}."
+        values = ", ".join("".join(parts) for parts in sorted(missing))
+        return None, f"The quote does not contain these quantities: {values}."
     return Ref(paper_id=passage.paper_id, passage_id=passage.id, page=passage.page, quote=quote), ""
 
 
@@ -87,10 +88,14 @@ def preview_draft(prefix: str, question: str, passages: list[Passage]) -> tuple[
         claim = Claim.model_validate(last, strict=True)
     except (ValueError, KeyError, IndexError, TypeError):
         return None
-    # Hold a number until its last digit is known.
-    statement = re.sub(r"\d+(?:[.,]\d+)*[.,]?$", "", claim.statement)
+    # A trailing digit, decimal separator or partial word can still change the unit.
+    statement = claim.statement
+    for match in QUANTITY.finditer(statement):
+        if match["unit"] != "%" and statement[match.end():].strip() in ("", ".", ","):
+            statement = statement[:match.start()]
+            break
     claim = claim.model_copy(update={"statement": statement})
-    ref, _ = _verify(claim, _sources(passages), question)
+    ref, _ = _verify(claim, _sources(passages))
     if ref and supported(ref, passages):
         return " ".join(statement.split()), ref
     return None
@@ -115,7 +120,7 @@ def preview(prefix: str, question: str, passages: list[Passage]) -> list[tuple[s
             claim = Claim.model_validate(data, strict=True)
         except (json.JSONDecodeError, ValidationError):
             break
-        ref, _ = _verify(claim, by_id, question)
+        ref, _ = _verify(claim, by_id)
         if ref and supported(ref, passages):
             checked.append((" ".join(claim.statement.split()), ref))
         remaining = remaining[end:].lstrip()
@@ -148,7 +153,7 @@ def execute(plan: Plan, ctx: Context) -> Answer:
         reading = ctx.generate(_prompt(plan.question, paper.title, passages, rejected), Reading)
         rejected = []
         for claim in reading.claims if reading.answered else []:
-            ref, problem = _verify(claim, by_id, plan.question)
+            ref, problem = _verify(claim, by_id)
             if ref:
                 kept.append((" ".join(claim.statement.split()), ref))
             else:

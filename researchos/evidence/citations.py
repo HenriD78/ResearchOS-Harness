@@ -4,6 +4,7 @@ A passing check proves that the quotation exists on the cited page. It says noth
 about whether the quotation supports the claim. A person has to judge that.
 """
 
+import re
 import unicodedata
 
 from researchos.contracts import Passage, Ref
@@ -14,16 +15,36 @@ QUOTES = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '
 DASHES = "-\u2010\u2011\u2012\u2013\u2014\u2212\u00ad"
 
 
+# Treat unknown unit names literally. Never infer a scale or convert between units.
+QUANTITY = re.compile(
+    rf"(?P<sign>[+±{re.escape(DASHES)}]\s*)?"
+    r"(?P<currency>[$€£¥]\s*)?"
+    r"(?P<number>(?:\d+(?:[.,]\d+)*|[.,]\d+)(?:[eE][+−-]?\d+)?)"
+    r"(?:\s*(?P<unit>percentage\s+points?\b|per\s+cent\b|[%‰×$€£¥]|"
+    r"(?!(?:and|or|on|in|of|to|at|for|by|with|from|than|is|was|were|as)\b)"
+    r"[°µμa-z]+(?:\s*/\s*[a-z]+)*[²³]?))?", re.I
+)
+ALIASES = {"percent": "%", "per cent": "%", "percentage point": "percentage points",
+           "millisecond": "ms", "milliseconds": "ms", "msec": "ms",
+           "second": "s", "seconds": "s", "sec": "s"}
+
+
+def quantities(text: str):
+    for match in QUANTITY.finditer(text):
+        sign = (match["sign"] or "").strip()
+        number = (match["currency"] or "").strip() + match["number"].replace("−", "-")
+        unit = squash(match["unit"] or "")
+        yield ("-" if sign and sign in DASHES else sign, number, ALIASES.get(unit.lower(), unit))
+
+
 def _whole(text: str, start: int, end: int) -> bool:
     """Reject a match that cuts a word or number, such as "4%" inside "84%" or "8.4%"."""
-    before, after = text[:start][-2:], text[end:][:2]
-    if before and before[-1].isalnum() and text[start].isalnum():
+    if start and text[start - 1].isalnum() and text[start].isalnum():
         return False
-    if after and after[0].isalnum() and text[end - 1].isalnum():
+    if end < len(text) and text[end].isalnum() and text[end - 1].isalnum():
         return False
-    if len(before) == 2 and before[0].isdigit() and before[1] in ".," and text[start].isdigit():
-        return False
-    return not (len(after) == 2 and after[0] in ".," and after[1].isdigit() and text[end - 1].isdigit())
+    return not any(m.start() < start < m.end() or m.start() < end < m.end()
+                   for m in QUANTITY.finditer(text))
 
 
 def _find(text: str, quote: str) -> int:
@@ -51,8 +72,12 @@ def _fold(text: str) -> tuple[str, list[int]]:
     """Comparison form of a text, with the source index of each kept character."""
     folded, index = [], []
     for i, char in enumerate(text):
-        if char.isspace() or char in DASHES:
+        if char.isspace():
             continue
+        if char in DASHES:
+            if not re.match(r"\s*[.,]?\d", text[i + 1:]):
+                continue
+            char = "-"
         for c in unicodedata.normalize("NFKC", char).translate(QUOTES).casefold():
             folded.append(c)
             index.append(i)
