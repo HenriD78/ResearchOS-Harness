@@ -98,17 +98,32 @@ and its subfolders. Copy a relative path into `/pdf`. Spaces are fine.
 /run
 ```
 
-The terminal shows the proposed plan and permissions before execution. During a run,
-it shows tool calls, retries, model activity, elapsed time and budget usage. With a
-streaming model, complete reading claims appear as their quotes and numbers pass the
-local checks. The final answer replaces the live display after full validation. Check
-that each cited passage actually supports the conclusion. Redirected output contains
-the final answer and operation summaries without animation.
+The top border of the prompt shows the active workspace name. Use `/status` for its path.
+The terminal shows the plan and permissions before execution. During `/run`, it shows
+tool calls, retries, model activity, elapsed time and budget usage. When the model
+streams a citation first, the terminal checks its quote and displays the sentence
+as it arrives. The validated answer replaces the draft. Use `/trace` for operation
+details, including retrieval and fallback information.
+
+Reading answers show small numbered markers. Open `/sources` and use ↑ or ↓ to select
+a citation. Enter or Space expands or collapses that quote independently. Use ← or →
+to browse earlier or later cited answers and Esc to close. Use `/sources 2` to print
+the second excerpt from the latest cited answer. Check that the quote on the indicated
+PDF page supports the claim. Redirected output skips animation and `/sources` prints
+all excerpts from the latest cited answer.
+
+The prompt shows cumulative input and output tokens for the current conversation.
+`/status` breaks them down by direction. Counts include routing, summaries and answer
+generation. A `≥` marks a partial total when a provider omits counts. The history
+estimate uses four characters per token and shows the percentage of the configured
+history budget. It can drop after compaction while the cumulative total keeps growing.
+Use `/new` to start at zero or `/resume` to restore a conversation's totals.
 
 | Action | Command or key |
 |---|---|
 | Plan a task | Type a question, `/plan`, `/read`, `/research` or `/compare` with a question |
 | Approve or continue an interrupted plan | `/run` |
+| Browse citations or print one excerpt | `/sources` or `/sources 2` |
 | Inspect events, tools or usage | `/trace`, `/tools`, `/status` |
 | Create or open a named workspace | `/workspace new <name>` or `/workspace open <name>` |
 | List workspaces or papers | `/list` or `/list papers` |

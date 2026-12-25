@@ -48,7 +48,43 @@ def test_model_checkpoint_redacts_prompt_and_preserves_usage(tmp_path):
     assert result.status == "done"
     event, = [e for e in result.events if e.kind == "model"]
     assert (event.input_tokens, event.output_tokens, event.outcome) == (27, 8, "ok")
+    assert (result.tokens.input_tokens, result.tokens.output_tokens) == (27, 8)
     model.generate.assert_called_once()
+
+
+def test_session_tokens_include_routing_and_partial_calls_across_plans(tmp_path):
+    from researchos.contracts import Route
+
+    settings = Settings(session_dir=tmp_path)
+    items = plugins()
+    items[0] = replace(items[0], execute=lambda plan, ctx: ctx.generate("Answer", Answer))
+    counts = iter([(12, 3), (100, 25), (None, 5)])
+
+    def generate(prompt, schema):
+        usage.set(next(counts))
+        return Route(mode="discover") if schema is Route else Answer(markdown="Answer")
+
+    model = Mock()
+    model.generate.side_effect = generate
+    ctl = build(settings, plugins=items, model=model)
+    plan = ctl.handle(req(question="Survey recent retrieval work"))
+    assert (plan.tokens.input_tokens, plan.tokens.output_tokens) == (12, 3)
+    first = ctl.handle(req("run"))
+    assert (first.tokens.input_tokens, first.tokens.output_tokens) == (112, 28)
+    assert not first.tokens.incomplete
+    second = ctl.handle(req(question="/research more"))
+    assert second.tokens.history_tokens > first.tokens.history_tokens
+    assert second.tokens.input_tokens == 112
+    result = ctl.handle(req("run"))
+    assert (result.tokens.input_tokens, result.tokens.output_tokens) == (112, 33)
+    assert result.tokens.incomplete
+    reopened = build(settings, plugins=items, model=model)
+    for action in ("resume", "trace", "run"):
+        assert reopened.handle(req(action)).tokens == result.tokens
+    other = reopened.handle(req(question="/research more", session="other"))
+    assert other.tokens.input_tokens == other.tokens.output_tokens == 0
+    assert not other.tokens.incomplete
+    assert model.generate.call_count == 3
 
 
 def test_linear_log_reopen_and_timeout_milestone(tmp_path):

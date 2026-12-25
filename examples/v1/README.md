@@ -66,9 +66,11 @@ The returned `Reply` is authoritative. A completed replay emits no new work.
 Providers can implement `generate_stream(prompt, schema, on_text)` alongside
 `generate(prompt, schema)`. The return type is the same validated record. A skill
 can supply the optional pure `Plugin.preview(prefix, question, passages)` function
-to return checked statement and reference pairs. The reading skill waits for
-complete claim objects following a positive `answered` field. Other field orders
-wait for the full result. The ordinary `check_refs` call remains mandatory. Only
+to return checked statement and reference pairs. The optional `Plugin.preview_draft`
+hook supplies provisional text for `model_progress` events. The reading skill checks
+the passage ID and complete quote before showing an unfinished statement and holds
+back incomplete numbers. When the statement comes first, the preview waits for a
+complete claim. The ordinary `check_refs` call remains mandatory. Only
 validated final answers enter the visible transcript. Private checkpoints may include
 structured drafts and excerpts.
 

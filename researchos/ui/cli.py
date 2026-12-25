@@ -6,17 +6,18 @@ from pathlib import Path
 from uuid import uuid4
 
 from rich.console import Console
+from rich.cells import cell_len
 from rich.text import Text
 
 from researchos.bootstrap import build_cli
-from researchos.contracts import Reply, Request
+from researchos.contracts import Reply, Request, SessionTokens
 from researchos.core.catalog import pdf_id, pdf_name
 from researchos.core.config import DEFAULT_WORKSPACE, NAMED_WORKSPACES
 from researchos.core.controller import Controller
 from researchos.core.events import Stop
 from researchos.core.storage import reset_storage
 
-from . import commands, render, sessions
+from . import commands, render, sessions, sources
 from .live import Activity
 from .prompt import Prompt
 
@@ -41,18 +42,27 @@ class Terminal:
     def activate(self, sid: str = "", saved: Reply | None = None):
         self.sid = sid or uuid4().hex[:12]
         self.latest = saved
+        self.tokens = saved.tokens if saved and saved.tokens else SessionTokens()
         messages = saved.messages if saved else []
         self.pdf = next((key for m in reversed(messages) if m.role == "user"
                          for key in m.paper_ids if pdf_name(key)), None)
         history = [m.content for m in messages if m.role == "user"]
-        self.prompt = Prompt(history) if self.interactive else None
+        folder = self.settings.workspace_dir
+        name = "default" if folder == DEFAULT_WORKSPACE.resolve() else folder.name or folder.anchor
+        self.prompt = Prompt(history, workspace=name) if self.interactive else None
 
     def info(self, text: str, style="dim"):
         self.console.print(Text("  " + render.clean(text), style))
 
     def status(self):
         events = self.latest.events if self.latest else []
-        return render.clean(f"{self.sid} · {self.model} · {render.usage(events, self.settings)}")
+        line = f"{render.token_count(self.tokens)} · {render.history_usage(self.tokens, self.settings)}"
+        # Keep whole labels on the prompt's single status line.
+        for item in (render.usage(events, self.settings), self.sid, self.model):
+            candidate = line + " · " + render.clean(item)
+            if cell_len(candidate) + 2 <= self.console.width:
+                line = candidate
+        return line
 
     def switch(self, command: str, arg: str):
         choices = self.controller.list_sessions() if not arg or command == "/new" else []
@@ -156,9 +166,14 @@ class Terminal:
         prior = self.latest.events if self.latest else []
         with Activity(self.console, self.settings, planning, prior) as activity:
             reply = self.controller.handle(req, on_event=activity)
+            activity.compact = bool(reply.status == "done" and reply.plan and reply.plan.mode == "read"
+                                    and all(e.outcome == "ok" for e in reply.events
+                                            if e.kind in ("tool", "model")))
         if not planning and not activity.rows and reply.status == "done":
             self.info("Restored saved answer.")
         self.latest = reply
+        if reply.tokens is not None:
+            self.tokens = reply.tokens
         render.result(self.console, reply, self.settings)
 
     def reset(self) -> bool:
@@ -204,6 +219,9 @@ class Terminal:
             self.list_items(arg)
         elif command == "/pdf":
             self.select_pdf(arg)
+        elif command == "/sources":
+            saved = self.controller.handle(Request(session_id=self.sid, action="resume"))
+            sources.show(self.console, saved.messages, arg, interactive=self.interactive)
         elif command == "/help":
             render.help_commands(self.console)
         elif command == "/clear":
@@ -212,7 +230,11 @@ class Terminal:
         elif command == "/tools":
             render.tools(self.console, self.controller.registry)
         elif command == "/status":
-            self.info(self.status(), render.ACCENT)
+            self.info(f"{self.sid} · {self.model}", render.ACCENT)
+            for line in render.token_details(self.tokens, self.settings):
+                self.info(line)
+            events = self.latest.events if self.latest else []
+            self.info(f"Current plan · {render.usage(events, self.settings)}")
             self.info(f"Workspace · {render.short_path(self.settings.workspace_dir)}")
             self.info(f"Status · {self.latest.status if self.latest else 'new'}")
             if self.pdf:
@@ -246,6 +268,8 @@ class Terminal:
                     break
             except KeyboardInterrupt:
                 self.latest = self.controller.handle(Request(session_id=self.sid, action="resume"))
+                if self.latest.tokens is not None:
+                    self.tokens = self.latest.tokens
                 self.info("Interrupted. Inspect /trace or use /resume to review the conversation.", "yellow")
                 if self.latest.status == "planned":
                     render.result(self.console, self.latest, self.settings)

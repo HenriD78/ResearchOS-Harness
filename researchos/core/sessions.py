@@ -12,10 +12,11 @@ from uuid import uuid4
 
 from pydantic import JsonValue, ValidationError
 
-from researchos.contracts import Answer, ConversationMessage, Event, Plan, Reply, Request
+from researchos.contracts import Answer, ConversationMessage, Event, Plan, Reply, Request, SessionTokens
 
 from .config import Settings
 from .events import LiveEvent, Observer, Stop
+from .history import history_tokens
 from .session_entries import (
     ENTRY, Approval, Blocked, Compaction, Entry, FileMutation, Header, Message, ModelChange,
     OperationEnd, OperationStart, RunEnd,
@@ -66,6 +67,9 @@ class SessionState:
     checkpoints: list[Checkpoint] = field(default_factory=list)
     pending: OperationStart | None = None
     compaction_attempted: bool = False
+    input_tokens: int = 0
+    output_tokens: int = 0
+    incomplete_usage: bool = False
 
     def selections(self, status: str, answer: Answer) -> tuple[str | None, list[str]]:
         if status == "done":
@@ -190,6 +194,16 @@ class SessionState:
                 (end.step, end.kind, end.tool, end.path))
         require(end.outcome != "started")
         require((entry.result is not None) == (entry.position > 0 and end.outcome == "ok"))
+        # Fold each committed model attempt once, even across plan changes and compaction.
+        if end.kind == "model":
+            if end.input_tokens is None or end.input_tokens < 0:
+                self.incomplete_usage = True
+            else:
+                self.input_tokens += end.input_tokens
+            if end.output_tokens is None or end.output_tokens < 0:
+                self.incomplete_usage = True
+            else:
+                self.output_tokens += end.output_tokens
         if entry.position:
             checkpoint = self.checkpoints[entry.position - 1]
             if checkpoint.intent is not None and end.outcome == "ok":
@@ -443,5 +457,8 @@ class SessionManager:
         elif status == "planning":
             status = "needs_input"
             answer = Answer(markdown="Planning incomplete. Submit the question again.")
+        tokens = SessionTokens(input_tokens=state.input_tokens, output_tokens=state.output_tokens,
+                               incomplete=state.incomplete_usage,
+                               history_tokens=history_tokens(state.summary, state.dialogue))
         return Reply(session_id=self.id, status=status, plan=state.plan, answer=answer,
-                     events=state.events, messages=state.messages if transcript else [])
+                     events=state.events, messages=state.messages if transcript else [], tokens=tokens)

@@ -84,6 +84,34 @@ def test_partial_claim_is_hidden_until_closed_and_checked(tmp_path):
     assert nonstream.handle(RUN).answer == reply.answer
 
 
+def test_draft_streams_after_source_is_checked_and_never_enters_history(tmp_path):
+    start = '{"answered":true,"claims":[{"passage_id":"P01-b","quote":"Retrieval accuracy was 84%",'
+    chunks = [start, '"statement":"Retrieval', ' accuracy was 8', '4%', '."}]}']
+    controller = harness(tmp_path, Chunks(chunks))
+    controller.handle(PLAN)
+    events = []
+    result = controller.handle(RUN, on_event=events.append)
+    assert result.status == "done"
+    drafts = [e.draft for e in events if e.kind == "model_progress"]
+    assert drafts[:4] == ["", "Retrieval", "Retrieval accuracy was", "Retrieval accuracy was 84%"]
+    assert drafts[4] == ""
+    assert [e.statement for e in events if e.kind == "claim_verified"] == [CLAIM["statement"]]
+    assert "model_progress" not in next(tmp_path.glob("*.jsonl")).read_text()
+
+
+@pytest.mark.parametrize("change", [{"quote": "Invented source quote here"}, {"passage_id": "P02-b"},
+                                    {"statement": "Accuracy was 999%."}])
+def test_draft_suppresses_bad_evidence_and_unverified_numbers(tmp_path, change):
+    claim = {"passage_id": CLAIM["passage_id"], "quote": CLAIM["quote"],
+             "statement": CLAIM["statement"]} | change
+    raw = json.dumps({"answered": True, "claims": [claim]})
+    controller = harness(tmp_path, Chunks([raw[:-4], raw[-4:]]))
+    controller.handle(PLAN)
+    events = []
+    assert controller.handle(RUN, on_event=events.append).status == "insufficient"
+    assert not any(e.draft or e.statement for e in events)
+
+
 @pytest.mark.parametrize("change", [
     {"quote": "a made up quote"}, {"passage_id": "P02-b"}, {"quote": "84%"},
     {"statement": "Retrieval accuracy was 99%."},

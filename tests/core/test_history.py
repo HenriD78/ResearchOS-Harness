@@ -50,12 +50,14 @@ def test_model_summary_keeps_recent_turn_and_full_transcript(tmp_path):
     items[0] = replace(items[0], execute=generate)
     ctl = build(settings, plugins=items, model=model)
     assert ctl.handle(request(question="/research current question")).status == "planned"
-    assert len(ctl.handle(RESUME).messages) == 10
+    before = ctl.handle(RESUME)
+    assert len(before.messages) == 10
     model.generate.assert_not_called()
 
     model.generate.side_effect = [Summary(summary="Earlier work on P01."), Answer(markdown="Answer")]
     result = ctl.handle(RUN)
     assert result.status == "done"
+    assert result.tokens.history_tokens < before.tokens.history_tokens
     summary_call, draft_call = model.generate.call_args_list
     assert "old topic" in summary_call.args[0] and "latest topic" not in summary_call.args[0]
     assert summary_call.args[1] is Summary

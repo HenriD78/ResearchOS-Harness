@@ -112,6 +112,14 @@ class ConversationMessage(Record):
     refs: list[Ref] = Field(default_factory=list)
 
 
+class SessionTokens(Record):
+    """Reported model usage across all plans, plus the estimated retained history."""
+    input_tokens: int = Field(default=0, ge=0)
+    output_tokens: int = Field(default=0, ge=0)
+    incomplete: bool = False
+    history_tokens: int = Field(default=0, ge=0)
+
+
 class Reply(Record):
     session_id: Identifier
     status: Status
@@ -119,6 +127,7 @@ class Reply(Record):
     answer: Answer | None = None
     events: list[Event] = Field(default_factory=list)
     messages: list[ConversationMessage] = Field(default_factory=list)
+    tokens: SessionTokens | None = None
 
 
 class Context(Protocol):
@@ -135,6 +144,7 @@ class Plugin:
     version: str = "1"
     # Optional pure projection of a partial structured response onto checked citations.
     preview: Callable[[str, str, list[Passage]], list[tuple[str, Ref]]] | None = None
+    preview_draft: Callable[[str, str, list[Passage]], tuple[str, Ref] | None] | None = None
 
 
 class MissingDependencyError(ImportError):

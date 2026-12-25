@@ -7,6 +7,7 @@ from prompt_toolkit.application import create_app_session
 from prompt_toolkit.document import Document
 from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
+from rich.cells import cell_len
 from rich.console import Console
 
 from researchos.bootstrap import build_cli
@@ -16,7 +17,7 @@ from researchos.core.events import Stop
 from researchos.core.sessions import SessionInfo
 from researchos.ui import commands, render, sessions
 from researchos.ui.cli import Terminal, main
-from researchos.ui.prompt import CommandCompleter, Prompt
+from researchos.ui.prompt import CommandCompleter, Prompt, workspace_divider
 
 
 def screen(width=80):
@@ -40,6 +41,49 @@ def test_commands_and_completion():
     assert [s.text for s in choices] == ["/workspace new", "/workspace open"]
     with pytest.raises(ValueError, match="/list papers"):
         commands.parse("/list papers ../other")
+
+
+def test_session_token_counter_and_resume(tmp_path, monkeypatch):
+    from researchos.core.providers.base import usage
+
+    settings = Settings(session_dir=tmp_path)
+    controller = build_cli(settings, demo=True)
+    monkeypatch.setattr("researchos.demo.sleep", lambda _: None)
+    stream = controller.provider.generate_stream
+
+    def counted(*args):
+        usage.set((1234, 56))
+        return stream(*args)
+
+    monkeypatch.setattr(controller.provider, "generate_stream", counted)
+    cli = Terminal(controller, screen(140), demo=True)
+    cli.dispatch("/new study")
+    assert "0 tokens" in cli.status()
+    for count in ("1,290", "2,580"):
+        cli.dispatch("/read P01 accuracy")
+        cli.dispatch("/run")
+        assert f"{count} tokens" in cli.status()
+        assert f"history ~{cli.latest.tokens.history_tokens:,}" in cli.status()
+    with cli.console.capture() as capture:
+        cli.dispatch("/status")
+    output = capture.get()
+    assert "2,468 input · 112 output" in output and "/ 1,000 tokens" in output
+    cli.dispatch("/new empty")
+    assert "0 tokens" in cli.status()
+    restarted = Terminal(build_cli(settings, demo=True), screen(), demo=True)
+    restarted.dispatch("/resume study")
+    restarted.dispatch("/run")
+    assert "2,580 tokens" in restarted.status()
+
+
+def test_missing_provider_token_counts():
+    from researchos.contracts import SessionTokens
+
+    assert render.token_count(SessionTokens(incomplete=True)) == "tokens unknown"
+    partial = SessionTokens(incomplete=True, input_tokens=27)
+    assert render.token_count(partial) == "≥27 tokens"
+    details = " ".join(render.token_details(partial, Settings()))
+    assert "missing provider counts" in details and "0 output" not in details
 
 
 def test_create_and_reopen_workspace_with_local_papers(tmp_path, monkeypatch):
@@ -238,6 +282,33 @@ def test_session_and_workspace_isolation(tmp_path):
     assert [s.id for s in reopened.list_sessions()] == ["data", "compare"]
 
 
+def test_workspace_divider_tracks_active_folder(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
+        cli = Terminal(build_cli(demo=True), screen(), demo=True)
+        cli.interactive = True
+        cli.dispatch("/new session")
+        assert cli.prompt.workspace == "default"
+        cli.dispatch("/workspace new Attention Study")
+        assert cli.prompt.workspace == "Attention Study"
+        cli.dispatch("/workspace new Retrieval")
+        assert cli.prompt.workspace == "Retrieval"
+        cli.dispatch("/workspace open Attention Study")
+        cli.dispatch("/new other")
+        assert cli.prompt.workspace == "Attention Study"
+        rule = "".join(text for _, text in workspace_divider(cli.prompt.workspace, 60))
+        assert rule.startswith("── workspace / Attention Study ─")
+
+
+@pytest.mark.parametrize("width", [5, 8, 20, 32, 54, 100])
+def test_workspace_divider_fits_one_line(width):
+    rule = "".join(text for _, text in workspace_divider("研究\n\x1b " + "分析" * 25, width))
+    assert rule.endswith("\n") and rule.count("\n") == 1 and "\x1b" not in rule
+    assert cell_len(rule.rstrip("\n")) == width - 1
+    if 8 <= width <= 54:
+        assert "…" in rule
+
+
 def test_picker_and_shortcuts():
     items = [SessionInfo(sid, title, datetime.now(UTC), "done")
              for sid, title in [("s1", "First"), ("s2", "Second"), ("s3", "Last")]]
@@ -261,7 +332,8 @@ def test_offline_entry_point(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", StringIO("/read P01 accuracy\n/run\n/exit\n"))
     main(["--demo", "--session", "a"])
     output = capsys.readouterr().out
-    assert "Offline demo" in output and "84%" in output and "check_refs" in output
+    assert "Offline demo" in output and "84%" in output and "Sources checked" in output
+    assert "2 citations" in output and "“Retrieval accuracy" not in output
     monkeypatch.setattr("sys.stdin", StringIO("/run\n/sessions\n"))
     main(["--demo", "--continue"])
     output = capsys.readouterr().out
@@ -327,7 +399,12 @@ def test_live_pdf_and_resume_with_scripted_model(tmp_path):
     cli.dispatch("/run")
     assert cli.latest.status == "done"
     assert cli.latest.answer.refs[0].page == 2
-    assert "my test.pdf · PDF page 2" in cli.console.file.getvalue()
+    assert "my test.pdf · PDF page 2" not in cli.console.file.getvalue()
+    assert "1 citation" in cli.console.file.getvalue()
+    with cli.console.capture() as capture:
+        cli.dispatch("/sources 1")
+    assert "my test.pdf · PDF page 2" in capture.get()
+    assert "The method reaches 84% accuracy" in capture.get()
     cli.dispatch("/run")
     mock.generate.assert_called_once()
     cli.dispatch("/new fresh")
@@ -367,10 +444,53 @@ def test_terminal_progress_during_generation_and_final_cleanup(tmp_path, monkeyp
         reply = controller.handle(Request(session_id="test", action="run"), on_event=update)
     assert reply.status == "done"
     first, second = [frame for kind, frame in frames if kind == "claim_verified"]
-    assert "Analyzing evidence" in first and "84%" in first and "test split" not in first
-    assert "test split" in second and "P01 · p. 1" in second
+    assert "84%." in first and "[1]" in first and "test split" not in first
+    assert "test split. [2]" in second and "P01 · p. 1" not in second
+    assert any("Drafting answer" in frame and "▏" in frame for kind, frame in frames
+               if kind == "model_progress")
     assert "84%" not in frames[-1][1] and "84%" not in console.file.getvalue()
     assert not any("passage_id" in frame or "answered" in frame for _, frame in frames)
+
+
+def test_sources_are_local_numbered_and_survive_resume(tmp_path, monkeypatch):
+    monkeypatch.setattr("researchos.demo.sleep", lambda _: None)
+    controller = build_cli(Settings(session_dir=tmp_path), demo=True)
+    cli = Terminal(controller, screen(), demo=True)
+    with pytest.raises(ValueError, match="No citations"):
+        cli.dispatch("/sources")
+    for line in ("/new demo", "/read P01 score", "/run", "/new other", "/resume demo"):
+        cli.dispatch(line)
+    saved = cli.latest
+    logs = {p: p.read_bytes() for p in tmp_path.rglob("*.jsonl")}
+    with cli.console.capture() as capture:
+        cli.dispatch("/sources 2")
+    assert "[2] P01 · PDF page 1" in capture.get()
+    assert "We evaluated on the test split" in capture.get() and "[1]" not in capture.get()
+    with cli.console.capture() as capture:
+        cli.dispatch("/sources")
+    assert "[1]" in capture.get() and "[2]" in capture.get()
+    for arg in ("0", "3", "invalid"):
+        with pytest.raises(ValueError, match="Choose a citation"):
+            cli.dispatch("/sources " + arg)
+    assert cli.latest is saved
+    assert logs == {p: p.read_bytes() for p in tmp_path.rglob("*.jsonl")}
+
+
+def test_independent_citation_toggles(tmp_path, monkeypatch):
+    from researchos.ui import sources
+
+    monkeypatch.setattr("researchos.demo.sleep", lambda _: None)
+    cli = Terminal(build_cli(Settings(session_dir=tmp_path), demo=True), screen(), demo=True)
+    for line in ("/read P01 score", "/run", "/read P02 score", "/run"):
+        cli.dispatch(line)
+    refs = cli.latest.answer.refs
+    for expanded in (set(), {0}, {0, 1}, {1}):
+        body = "".join(text for _, text in sources.rows(refs, 0, expanded))
+        assert all((ref.quote in body) == (i in expanded) for i, ref in enumerate(refs))
+    with create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
+        cli.interactive = True
+        pipe.send_text("\r\x1b[B \x1b[A\r\x1b[D\x1b[Cq")
+        cli.dispatch("/sources")
 
 
 def test_cli_unavailable_skills_do_not_run_offline_fixtures(tmp_path):

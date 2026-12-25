@@ -47,22 +47,35 @@ class SkillContext:
         if session.on_event is None or not isinstance(self._provider, StreamingProvider):
             return self._provider.generate(text, schema)
 
-        preview = self._registry.skills[self._plan.mode].preview
+        skill = self._registry.skills[self._plan.mode]
+        preview = skill.preview
+        draft = skill.preview_draft
+        passages = list(self._passages)
+        sources = {(p.paper_id, p.id, p.page) for p in passages if p.paper_id in self._plan.paper_ids}
         shown = set()
         buffer = ""
 
         def receive(chunk: str):
-            nonlocal buffer, preview
+            nonlocal buffer, preview, draft
             buffer += chunk
-            session.notify(LiveEvent("model_progress", count=len(buffer)))
+            partial = ""
+            if draft:
+                try:
+                    item = draft(buffer, self._plan.question, passages)
+                    if item and item not in shown:
+                        statement, ref = item
+                        if (ref.paper_id, ref.passage_id, ref.page) in sources:
+                            partial = statement
+                except Exception:
+                    draft = None
+            session.notify(LiveEvent("model_progress", count=len(buffer), draft=partial))
             if not preview or "}" not in chunk:
                 return
             try:
-                for statement, ref in preview(buffer, self._plan.question, list(self._passages)):
-                    if (statement, ref) in shown or ref.paper_id not in self._plan.paper_ids:
+                for statement, ref in preview(buffer, self._plan.question, passages):
+                    if (statement, ref) in shown:
                         continue
-                    if any((ref.paper_id, ref.passage_id, ref.page) == (p.paper_id, p.id, p.page)
-                           for p in self._passages):
+                    if (ref.paper_id, ref.passage_id, ref.page) in sources:
                         shown.add((statement, ref))
                         session.notify(LiveEvent("claim_verified", statement=statement, ref=ref))
             except Exception:

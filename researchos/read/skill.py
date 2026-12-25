@@ -4,6 +4,7 @@ import json
 import re
 
 from pydantic import Field, ValidationError
+from pydantic_core import from_json
 
 from researchos.contracts import Answer, Context, Passage, Plan, Record, Ref
 from researchos.evidence import locate, supported
@@ -15,9 +16,9 @@ TABLE_ROW = re.compile(r"(?<!\S)(?:\d+(?:[.,]\d+)*%?\s+){2}\d+(?:[.,]\d+)*%?(?!\
 
 
 class Claim(Record):
-    statement: str
     passage_id: str
     quote: str
+    statement: str
 
 
 class Reading(Record):
@@ -56,6 +57,30 @@ def _verify(claim: Claim, by_id: dict[str, Passage], question: str) -> tuple[Ref
     if missing:
         return None, f"The quote does not contain these numbers: {', '.join(missing)}."
     return Ref(paper_id=passage.paper_id, passage_id=passage.id, page=passage.page, quote=quote), ""
+
+
+def preview_draft(prefix: str, question: str, passages: list[Passage]) -> tuple[str, Ref] | None:
+    """Project only a streaming statement after its complete citation has arrived."""
+    try:
+        data = from_json(prefix, allow_partial="trailing-strings")
+        if data["answered"] is not True:
+            return None
+        last = data["claims"][-1]
+        # A partial quote or ID must never count as a complete source.
+        if list(last) != ["passage_id", "quote", "statement"]:
+            return None
+        if "statement" in from_json(prefix, allow_partial=True)["claims"][-1]:
+            return None  # Closed strings belong to the complete-claim preview.
+        claim = Claim.model_validate(last, strict=True)
+    except (ValueError, KeyError, IndexError, TypeError):
+        return None
+    # Hold a number until its last digit is known.
+    statement = re.sub(r"\d+(?:[.,]\d+)*[.,]?$", "", claim.statement)
+    claim = claim.model_copy(update={"statement": statement})
+    ref, _ = _verify(claim, {p.id: p for p in passages}, question)
+    if ref and supported(ref, passages):
+        return " ".join(statement.split()), ref
+    return None
 
 
 def preview(prefix: str, question: str, passages: list[Passage]) -> list[tuple[str, Ref]]:

@@ -1,11 +1,14 @@
 """Bound the model's view of a conversation while retaining the complete transcript."""
 
 import json
+from typing import TYPE_CHECKING
 
 from researchos.contracts import ConversationMessage, Identifier, Record
 
-from .execution import Execution
 from .providers.base import ModelProvider
+
+if TYPE_CHECKING:
+    from .execution import Execution
 
 # Use the same offline estimate for both providers, including scripted tests.
 CHARS_PER_TOKEN = 4
@@ -34,7 +37,13 @@ def _local_summary(previous: str, older: list[ConversationMessage], limit: int) 
     return "\n".join(lines)[:limit].strip()
 
 
-def _summarize(execution: Execution, provider: ModelProvider, older: list[ConversationMessage],
+def history_tokens(summary: str, dialogue: list[ConversationMessage]) -> int:
+    """Estimate the retained text using the same serialization as compaction."""
+    characters = len(summary) + sum(len(_render(message)) for message in dialogue)
+    return (characters + CHARS_PER_TOKEN - 1) // CHARS_PER_TOKEN
+
+
+def _summarize(execution: "Execution", provider: ModelProvider, older: list[ConversationMessage],
                first_kept: str):
     settings = execution.settings
     session = execution.session
@@ -56,7 +65,7 @@ def _summarize(execution: Execution, provider: ModelProvider, older: list[Conver
         session.compact(_local_summary(previous, older, limit), first_kept, "local")
 
 
-def model_history(execution: Execution, provider: ModelProvider) -> str:
+def model_history(execution: "Execution", provider: ModelProvider) -> str:
     """Called only inside approved generation. The final user message is the current plan."""
     state = execution.session.state
     settings = execution.settings

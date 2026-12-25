@@ -20,6 +20,7 @@ class LiveEvent:
     statement: str = ""
     ref: Ref | None = None
     plan: Plan | None = None
+    draft: str = ""
 
 
 Observer = Callable[[LiveEvent], None]

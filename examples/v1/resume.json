@@ -1,6 +1,7 @@
 {
   "session_id": "synthetic-clarification",
   "status": "needs_input",
+  "tokens": {"input_tokens": 0, "output_tokens": 0, "incomplete": false, "history_tokens": 30},
   "answer": {"markdown": "Select one paper ID to read."},
   "events": [
     {"step": 1, "kind": "needs_input", "outcome": "Select one paper ID to read.", "elapsed_ms": 1.0}

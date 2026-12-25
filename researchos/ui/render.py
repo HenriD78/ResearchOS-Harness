@@ -12,7 +12,7 @@ from rich.table import Table
 from rich.text import Text
 from rich.tree import Tree
 
-from researchos.contracts import Event, Plan, Ref, Reply
+from researchos.contracts import Event, Plan, Ref, Reply, SessionTokens
 from researchos.core.catalog import pdf_name
 from researchos.core.config import Settings
 from researchos.core.registry import PERMISSIONS, SIGNATURES, Registry
@@ -104,6 +104,37 @@ def usage(events: list[Event], settings: Settings) -> str:
     return f"{tools}/{settings.max_tool_attempts} tools · {calls}/{settings.max_model_calls} model"
 
 
+def token_count(tokens: SessionTokens) -> str:
+    total = tokens.input_tokens + tokens.output_tokens
+    if tokens.incomplete:
+        return f"≥{total:,} tokens" if total else "tokens unknown"
+    return f"{total:,} tokens"
+
+
+def history_usage(tokens: SessionTokens, settings: Settings) -> str:
+    size = tokens.history_tokens
+    return f"history ~{size:,} ({size / settings.history_budget:.0%})"
+
+
+def token_details(tokens: SessionTokens, settings: Settings) -> list[str]:
+    lines = [f"Session total · {token_count(tokens)}"]
+    if tokens.incomplete:
+        known = []
+        if tokens.input_tokens:
+            known.append(f"{tokens.input_tokens:,} input")
+        if tokens.output_tokens:
+            known.append(f"{tokens.output_tokens:,} output")
+        if known:
+            lines.append("Reported tokens · " + " · ".join(known) + " (missing provider counts)")
+        else:
+            lines.append("The provider supplied no token counts.")
+    else:
+        lines.append(f"Usage · {tokens.input_tokens:,} input · {tokens.output_tokens:,} output")
+    lines.append(f"Retained history · ~{tokens.history_tokens:,} / {settings.history_budget:,} tokens"
+                 f" ({tokens.history_tokens / settings.history_budget:.0%} of compaction threshold)")
+    return lines
+
+
 def plan(console: Console, item: Plan, settings: Settings):
     grid = Table.grid(padding=(0, 2))
     grid.add_column(style="dim")
@@ -151,24 +182,31 @@ def trace(console: Console, reply: Reply):
     console.print(table)
 
 
+def citation(console: Console, index: int, ref: Ref):
+    console.print(Text.assemble((f"  [{index}] ", ACCENT), display_id(ref.paper_id),
+                                (f" · PDF page {ref.page}", "dim")))
+    console.print(Text(f"      “{clean(ref.quote)}”"))
+
+
 def answer(console: Console, content: str, refs: list[Ref]):
-    # The reading skill already includes a plain Markdown evidence list. Render
-    # those same references once, adding paper IDs and highlighting the pages.
     body, separator, evidence = clean(content).partition("\n\n**Evidence**\n\n")
-    tail = ""
     if separator and refs:
-        tail = evidence.partition("\n\n")[2]
-    else:
-        body = clean(content)
-    console.print(Markdown(body, hyperlinks=False))
+        # Keep the original Markdown and quotes in the saved reply for inspection.
+        for line in body.split("\n\n"):
+            statement = Text("  " + line)
+            if marker := re.search(r" \[\d+\]$", statement.plain):
+                statement.stylize("dim", marker.start())
+            console.print(statement)
+        if tail := evidence.partition("\n\n")[2]:
+            console.print(Text("  " + tail.strip("*"), "dim"))
+        noun = "citation" if len(refs) == 1 else "citations"
+        console.print(Text(f"  ▸ {len(refs)} {noun} · /sources", "dim"))
+        return
+    console.print(Markdown(clean(content), hyperlinks=False))
     if refs:
         console.print(Text("\n  Evidence", "bold"))
         for index, ref in enumerate(refs, 1):
-            console.print(Text.assemble((f"  [{index}] ", ACCENT), display_id(ref.paper_id),
-                                        (f" · PDF page {ref.page}", "bold")))
-            console.print(Text(f"      “{clean(ref.quote)}”", "dim"))
-    if tail:
-        console.print(Markdown(tail, hyperlinks=False))
+            citation(console, index, ref)
 
 
 def result(console: Console, reply: Reply, settings: Settings):

@@ -50,6 +50,9 @@ def test_resume_fixture_and_transcript_contract():
     fixture = Path("examples/v1/resume.json")
     reply = Reply.model_validate_json(fixture.read_bytes(), strict=True)
     assert Reply.model_validate_json(reply.model_dump_json(), strict=True) == reply
+    assert reply.tokens.history_tokens == 30
+    assert reply.tokens.input_tokens == reply.tokens.output_tokens == 0
+    assert Reply.model_validate(reply.model_dump(exclude={"tokens"})).tokens is None
     assert [message.role for message in reply.messages] == ["user", "assistant"]
     assert reply.messages[-1].content == reply.answer.markdown
     assert Reply(session_id="other", status="done").messages == []

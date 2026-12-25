@@ -10,8 +10,9 @@ from rich.text import Text
 from researchos.contracts import Event
 from researchos.core.config import Settings
 from researchos.core.events import LiveEvent
+from researchos.core.history import CHARS_PER_TOKEN
 
-from .render import ACCENT, clean, display_id, duration, retrieval_label, usage
+from .render import ACCENT, clean, duration, retrieval_label, usage
 
 ACTIVITY = {
     "paper": "Loading paper", "search": "Searching papers", "passages": "Finding relevant passages",
@@ -35,6 +36,9 @@ class Activity:
         self.repeat = 0
         self.elapsed = 0.0
         self.claims = []
+        self.refs = []
+        self.draft = ""
+        self.compact = False
         self.received = 0
         self.live = Live(console=console, get_renderable=self.frame, refresh_per_second=10,
                          transient=True, redirect_stdout=False, redirect_stderr=False)
@@ -46,28 +50,47 @@ class Activity:
 
     def __exit__(self, *exc):
         self.claims.clear()
+        self.draft = ""
         if self.live.is_started:
             self.live.stop()
+        if self.compact and self.rows:
+            elapsed = sum(e.elapsed_ms for e in self.events.values() if e.kind in ("model", "tool"))
+            self.console.print(Text(f"  ✓ Sources checked · {duration(elapsed)} · /trace for details", "dim"))
+            return
         for row in self.rows:
             self.console.print(row)
 
     def frame(self):
         elapsed = monotonic() - self.started
-        detail = f" · {self.received:,} characters" if self.received else ""
+        estimated = (self.received + CHARS_PER_TOKEN - 1) // CHARS_PER_TOKEN
+        detail = f" · ~{estimated:,} output tokens" if self.received else ""
         self.spinner.update(text=Text.assemble(self.label + "…", (f"  {elapsed:.1f} s{detail}", "dim")))
         footer = Text("  " + usage(list(self.events.values()), self.settings) + "  ·  Ctrl+C cancel", "dim")
-        return Group(*self.rows[-5:], self.spinner, *self.claims[-3:], footer)
+        if self.claims or self.draft:
+            draft = [Text.assemble("  " + self.draft, ("▏", ACCENT))] if self.draft else []
+            return Group(self.spinner, *self.claims, *draft, footer)
+        return Group(*self.rows[-5:], self.spinner, footer)
 
     def __call__(self, update: LiveEvent):
         event = update.event
         if update.kind == "model_progress":
             self.received = update.count
+            self.draft = clean(update.draft)
+            if self.draft:
+                self.label = "Drafting answer"
             return
         if update.kind == "claim_verified":
             ref = update.ref
-            self.claims.append(Text.assemble(("\n  " + clean(update.statement)),
-                                            (f"  [{display_id(ref.paper_id)} · p. {ref.page}]", ACCENT)))
+            if ref not in self.refs:
+                self.refs.append(ref)
+            self.draft = ""
+            self.claims.append(Text.assemble("  " + clean(update.statement),
+                                             (f" [{self.refs.index(ref) + 1}]", "dim")))
         elif update.kind in ("model_start", "tool_start"):
+            if update.kind == "model_start":
+                self.claims.clear()
+                self.refs.clear()
+                self.draft = ""
             self.events[event.step] = event
             self.label = ACTIVITY.get(event.tool or update.purpose, "Working")
             if event.path:
@@ -75,6 +98,8 @@ class Activity:
             self.started = monotonic()
             self.received = 0
         elif update.kind in ("model_end", "tool_end", "blocked"):
+            self.draft = ""
+            self.events[event.step] = event
             ok = event.outcome == "ok"
             label = event.tool or ACTIVITY[update.purpose]
             if event.path:
@@ -104,6 +129,7 @@ class Activity:
                                   + clean(retrieval_label(event)), "dim"))
         elif update.kind in ("plan_ready", "run_end"):
             self.claims.clear()
+            self.draft = ""
             return
         if self.live.is_started:
             self.live.refresh()

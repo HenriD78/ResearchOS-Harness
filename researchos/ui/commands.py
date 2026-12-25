@@ -15,12 +15,13 @@ COMMANDS = {
     "/plan": "Plan a research question",
     "/run": "Approve the displayed plan or continue an interrupted run",
     "/trace": "Inspect the latest plan's events",
+    "/sources": "Browse citations or show one excerpt with /sources 2",
     "/new": "Start a conversation, optionally named",
     "/resume": "Switch conversations by picker or ID",
     "/sessions": "Browse conversations",
     "/continue": "Resume the most recently active conversation",
     "/tools": "List registered tools and missing integrations",
-    "/status": "Show session, workspace, model and usage",
+    "/status": "Show session tokens, retained history, workspace and model",
     "/clear": "Clear the terminal, keeping the conversation",
     "/reset": "Erase sessions, workspace records and all managed workspace files",
     "/help": "Show commands and shortcuts",
@@ -50,7 +51,7 @@ def parse(line: str) -> tuple[str, str]:
         if arg not in ("", "workspaces", "papers"):
             raise ValueError("Use /list for workspaces or /list papers for the active workspace.")
         return command, arg
-    if arg and command not in {*SHORTCUTS, "/plan", "/pdf", "/new", "/resume"}:
+    if arg and command not in {*SHORTCUTS, "/plan", "/pdf", "/new", "/resume", "/sources"}:
         raise ValueError(f"{command} takes no arguments.")
     return command, arg
 

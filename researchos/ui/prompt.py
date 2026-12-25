@@ -11,8 +11,10 @@ from prompt_toolkit.formatted_text import FormattedText
 from prompt_toolkit.history import InMemoryHistory
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.styles import Style
+from rich.cells import cell_len, set_cell_size
 
 from .commands import COMMANDS
+from .render import clean
 
 STYLE = Style.from_dict({
     "bottom-toolbar": "noreverse",
@@ -53,13 +55,28 @@ def divider():
     return "─" * max(1, get_terminal_size().columns - 1) + "\n"
 
 
+def workspace_divider(name: str, width: int):
+    """Keep the active folder on the existing rule, even after a resize."""
+    width = max(1, width - 1)
+    name = " ".join(clean(name).split())
+    if not name or width < 7:
+        return [("class:muted", "─" * width + "\n")]
+    prefix = "── workspace / " if width >= 32 else "── "
+    available = width - len(prefix) - 2
+    if cell_len(name) > available:
+        name = set_cell_size(name, available - 1).rstrip() + "…"
+    suffix = " " + "─" * (width - len(prefix) - cell_len(name) - 1)
+    return [("class:muted", prefix), ("class:accent", name), ("class:muted", suffix + "\n")]
+
+
 def completing_command():
     value = get_app().current_buffer.text.lower()
     return bool(value) and any(name.startswith(value) for name in COMMANDS)
 
 
 class Prompt:
-    def __init__(self, history=()):
+    def __init__(self, history=(), *, workspace=""):
+        self.workspace = workspace
         self.session = PromptSession(
             history=InMemoryHistory(history), key_bindings=bindings(), style=STYLE,
             completer=CommandCompleter(), reserve_space_for_menu=6,
@@ -74,7 +91,11 @@ class Prompt:
             # report its cursor position. Keep the session visible there too.
             if not get_app().renderer.height_is_known and not get_app().is_done:
                 lines.append(("class:muted", "  " + status + "\n"))
-            return FormattedText([*lines, ("class:muted", divider()), ("class:accent", " ❯ ")])
+            if get_app().is_done:
+                lines.append(("class:muted", divider()))
+            else:
+                lines.extend(workspace_divider(self.workspace, get_app().output.get_size().columns))
+            return FormattedText([*lines, ("class:accent", " ❯ ")])
 
         return self.session.prompt(
             message,
