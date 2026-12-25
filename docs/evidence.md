@@ -20,6 +20,8 @@ ctx.call("check_refs", refs=[ref], passages=found)
 - **Pages** are one-based positions in the PDF file. They can differ from the printed number.
 - **Passage IDs** look like `P01-p8-3`: paper, page, position on the page. They stay the
   same until the PDF file, the chunking code or the PyMuPDF version changes.
+  Workspace PDFs use short labels such as `p8-3` in the reading prompt. Verification
+  resolves each label to the original passage ID before recording the citation.
 - **"page 5" in a query** limits retrieval to that page. A page past the end returns nothing.
 - **An empty list** means there are no eligible passages, or BM25 found no shared content
   words. The controller ends the run with `insufficient`.
@@ -44,7 +46,9 @@ Models often change a dash, a capital or a line-end hyphen when they copy. Call
    content words retain their existing reading-order behavior.
 3. The skill makes one model call with the four passages. It withholds a claim if the quote
    is not in the named passage, is shorter than three words, lacks a number that the
-   statement reports, or is a table row of three or more bare numbers. If no claim survives, the model gets one more attempt.
+   statement reports, or is a table row of three or more bare numbers. If no claim survives,
+   the model gets one more attempt. For a broad question, it can answer the parts supported
+   by the retrieved passages.
 4. `check_refs` runs through the controller on the surviving references.
 
 A successful run uses three tool calls and one or two model calls.
@@ -85,5 +89,5 @@ close to the 180-second timeout. Later calls took 1 to 7 seconds.
 - **Figures and equations are mostly lost.** Labels inside a figure may appear as fragments.
 - **Follow-ups keep the paper, not the conversation.** The plan carries the new question
   only. "Why?" on its own retrieves poorly, so ask a complete question.
-- **An `insufficient` reply is generic.** The controller replaces the skill's explanation
-  with a fixed message.
+- **An `insufficient` reply after retrieval** means the model produced no claim that
+  passed verification. Relevant passages may still be present.

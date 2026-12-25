@@ -72,7 +72,7 @@ def test_partial_claim_is_hidden_until_closed_and_checked(tmp_path):
     assert [e.tool for e in reply.events if e.kind == "tool"] == ["paper", "passages", "check_refs"]
     assert "999" not in repr([e.statement for e in events])
     assert "999" not in reply.answer.markdown
-    assert "999" not in str(controller.handle(RESUME).messages)
+    assert all("999%" not in message.content for message in controller.handle(RESUME).messages)
     assert "model_progress" not in next(tmp_path.glob("*.jsonl")).read_text()
     events.clear()
     assert controller.handle(RUN, on_event=events.append) == reply

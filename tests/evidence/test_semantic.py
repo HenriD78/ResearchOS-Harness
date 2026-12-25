@@ -155,7 +155,7 @@ def test_default_bootstrap_and_saved_trace(tmp_path, paper, server):
             return schema.model_validate({"answered": False, "claims": []})
         return schema.model_validate({"answered": True, "claims": [{
             "statement": "The method reaches 84% accuracy.",
-            "passage_id": f"{selected}-p2-1",
+            "passage_id": "p2-1",
             "quote": "The method reaches 84% accuracy",
         }]})
 
@@ -168,6 +168,7 @@ def test_default_bootstrap_and_saved_trace(tmp_path, paper, server):
     assert not server.calls
     reply = controller.handle(run)
     assert reply.status == "done" and reply.answer.refs[0].page == 2
+    assert reply.answer.refs[0].passage_id == f"{selected}-p2-1"
     event = next(e for e in reply.events if e.tool == "passages")
     assert event.outcome == "ok" and event.retrieval.method == "embeddinggemma"
     assert event.retrieval.embedding_requests == 2

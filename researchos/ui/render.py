@@ -188,7 +188,7 @@ def citation(console: Console, index: int, ref: Ref):
     console.print(Text(f"      “{clean(ref.quote)}”"))
 
 
-def answer(console: Console, content: str, refs: list[Ref]):
+def answer(console: Console, content: str, refs: list[Ref], *, interactive_sources=False):
     body, separator, evidence = clean(content).partition("\n\n**Evidence**\n\n")
     if separator and refs:
         # Keep the original Markdown and quotes in the saved reply for inspection.
@@ -199,17 +199,18 @@ def answer(console: Console, content: str, refs: list[Ref]):
             console.print(statement)
         if tail := evidence.partition("\n\n")[2]:
             console.print(Text("  " + tail.strip("*"), "dim"))
-        noun = "citation" if len(refs) == 1 else "citations"
-        console.print(Text(f"  ▸ {len(refs)} {noun} · /sources", "dim"))
+        if not interactive_sources:
+            noun = "citation" if len(refs) == 1 else "citations"
+            console.print(Text(f"  {len(refs)} {noun} · /sources", "dim"))
         return
     console.print(Markdown(clean(content), hyperlinks=False))
-    if refs:
+    if refs and not interactive_sources:
         console.print(Text("\n  Evidence", "bold"))
         for index, ref in enumerate(refs, 1):
             citation(console, index, ref)
 
 
-def result(console: Console, reply: Reply, settings: Settings):
+def result(console: Console, reply: Reply, settings: Settings, *, interactive_sources=False):
     if reply.status == "planned" and reply.plan:
         plan(console, reply.plan, settings)
     if reply.answer:
@@ -218,7 +219,7 @@ def result(console: Console, reply: Reply, settings: Settings):
             console.print(Text(f"\n● {label.capitalize()}", ACCENT))
             if reply.plan and reply.plan.mode == "discover":
                 console.print(Text("  " + " · ".join(map(display_id, reply.answer.paper_ids)), "dim"))
-            answer(console, reply.answer.markdown, reply.answer.refs)
+            answer(console, reply.answer.markdown, reply.answer.refs, interactive_sources=interactive_sources)
         else:
             style = "red" if reply.status == "error" else "yellow"
             console.print(Text("  " + clean(reply.answer.markdown), style))
@@ -227,7 +228,7 @@ def result(console: Console, reply: Reply, settings: Settings):
     console.print()
 
 
-def transcript(console: Console, reply: Reply, settings: Settings):
+def transcript(console: Console, reply: Reply, settings: Settings, *, interactive_sources=False):
     console.print(Text(f"\n  Conversation · {clean(reply.session_id)}", ACCENT))
     for index, message in enumerate(reply.messages):
         if message.role == "user":
@@ -238,11 +239,11 @@ def transcript(console: Console, reply: Reply, settings: Settings):
             ids = ", ".join(map(display_id, message.paper_ids))
             console.print(Text(clean(message.content) + (f"\nPapers: {ids}" if ids else ""), "dim"))
         elif index == len(reply.messages) - 1 and reply.answer:
-            result(console, reply, settings)
+            result(console, reply, settings, interactive_sources=interactive_sources)
         else:
-            answer(console, message.content, message.refs)
+            answer(console, message.content, message.refs, interactive_sources=interactive_sources)
     if reply.status == "planned" or not reply.messages:
-        result(console, reply, settings)
+        result(console, reply, settings, interactive_sources=interactive_sources)
     elif reply.answer and reply.messages[-1].role == "user":
         console.print(Text(clean(reply.answer.markdown), "yellow"))
     else:

@@ -112,12 +112,36 @@ def test_only_invented_quotes_end_as_insufficient(ask):
     run, model = ask(bad, bad)
     reply = run()
     assert reply.status == "insufficient" and not reply.answer.refs
+    assert "could not produce a verified answer from the retrieved passages" in reply.answer.markdown
     assert len(model.prompts) == 2 and "check_refs" not in tools(reply)
 
 
 def test_model_can_report_absent_evidence_without_a_retry(ask):
     run, model = ask({"answered": False, "claims": [GOOD]})
     assert run().status == "insufficient" and len(model.prompts) == 1
+
+
+def test_workspace_labels_resolve_to_exact_sources_in_stream_and_answer():
+    import json
+    from researchos.contracts import Passage
+    from researchos.read.skill import _prompt, preview, preview_draft
+
+    paper_id = "pdf:69c52bc-207b2e-18ebea15a5fafe0c:papers/a.pdf"
+    passage = Passage(id=paper_id + "-p2-1", paper_id=paper_id, page=2,
+                      text="The method reaches 84% accuracy on the test split.")
+    excerpts = [passage]
+    prompt = _prompt(QUESTION, "Synthetic", excerpts, [])
+    assert '"passage_id": "p2-1"' in prompt
+    assert paper_id not in prompt
+    claim = {"passage_id": "p2-1", "quote": GOOD["quote"], "statement": GOOD["statement"]}
+    raw = json.dumps(reading(claim))
+    [(statement, ref)] = preview(raw, QUESTION, excerpts)
+    assert statement == GOOD["statement"] and ref.passage_id == passage.id
+    draft = preview_draft(raw[:raw.index("test split")], QUESTION, excerpts)
+    assert draft and draft[1] == ref
+    for bad in (claim | {"passage_id": "p2-9"},
+                claim | {"quote": "The method reaches 99% accuracy"}):
+        assert preview(json.dumps(reading(bad)), QUESTION, excerpts) == []
 
 
 @pytest.mark.parametrize("question", ["zebrafish genome", "What does page 99 say?"])

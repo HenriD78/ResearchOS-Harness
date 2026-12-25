@@ -387,7 +387,7 @@ def test_live_pdf_and_resume_with_scripted_model(tmp_path):
     mock = Mock()
     mock.generate.side_effect = lambda text, schema: schema.model_validate({
         "answered": True, "claims": [
-            {"statement": "Accuracy reaches 84%.", "passage_id": selected + "-p2-1",
+            {"statement": "Accuracy reaches 84%.", "passage_id": "p2-1",
              "quote": "The method reaches 84% accuracy"},
         ],
     })
@@ -491,6 +491,82 @@ def test_independent_citation_toggles(tmp_path, monkeypatch):
         cli.interactive = True
         pipe.send_text("\r\x1b[B \x1b[A\r\x1b[D\x1b[Cq")
         cli.dispatch("/sources")
+
+
+def test_click_citations_in_prompt_across_modes_and_resume(tmp_path, monkeypatch):
+    monkeypatch.setattr("researchos.demo.sleep", lambda _: None)
+    monkeypatch.setenv("TERM", "xterm-256color")
+    with create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
+        cli = Terminal(build_cli(Settings(session_dir=tmp_path), demo=True), screen(), demo=True)
+        cli.interactive = True
+        for line in ("/new demo", "/read P01 score", "/run", "/compare P01 P02 accuracy", "/run",
+                     "/research retrieval", "/run", "/resume demo"):
+            cli.dispatch(line)
+        panel = cli.prompt.citations
+        assert len(panel.answers) == 2
+        assert panel.current == 1
+        before = {p: p.read_bytes() for p in tmp_path.rglob("*.jsonl")}
+        assert "2 citations · /sources" not in cli.console.file.getvalue()
+        # Feed actual SGR mouse packets to the live PromptSession, using the
+        # rendered positions rather than invoking the callbacks directly.
+        steps = iter([
+            ("▸ 2 citations", "▸ 2 citations"),
+            ("▸ [1]", "▸ [1]"),
+            ("“84% test”", "▸ [2]"),
+            ("“81% validation”", "▾ [1]"),
+            ("▸ [1]", "‹"),
+            ("answer 1/2", "▸ [1]"),
+            ("“Retrieval accuracy was 84%”", "▾ 2 citations"),
+            ("▸ 2 citations", None),
+        ])
+        failures = []
+
+        def check_frame(app):
+            if app.is_done:
+                return
+            expected, target = next(steps, (None, None))
+            if expected is None:
+                return
+            if target == "▸ 2 citations":
+                def timeout():
+                    if not app.is_done:
+                        app.exit(exception=AssertionError("Citation mouse events did not complete"))
+                app.loop.call_later(3, timeout)
+            screen = app.renderer.last_rendered_screen
+            lines = ["".join(screen.data_buffer[y][x].char for x in range(app.output.get_size().columns))
+                     for y in range(screen.height)]
+            if not any(expected in line for line in lines):
+                failures.append((expected, lines))
+                pipe.send_text("\r")
+                return
+            if target is None:
+                pipe.send_text("next question\r")
+                return
+            y, line = next((y, line) for y, line in enumerate(lines) if target in line)
+            x = line.index(target) + 1
+            y += app.renderer.rows_above_layout + 1
+            pipe.send_text(f"\x1b[<0;{x};{y}M\x1b[<0;{x};{y}m")
+
+        def after_render(app):
+            try:
+                check_frame(app)
+            except Exception as exc:
+                app.exit(exception=exc)
+
+        cli.prompt.session.app.after_render += after_render
+        run = cli.prompt.session.app.run
+        def run_checked(**kw):
+            kw["set_exception_handler"] = False
+            return run(**kw)
+
+        monkeypatch.setattr(cli.prompt.session.app, "run", run_checked)
+        result = cli.prompt.read(cli.status())
+        assert not failures
+        assert result == "next question"
+        assert not panel.open and panel.current == 0
+        assert before == {p: p.read_bytes() for p in tmp_path.rglob("*.jsonl")}
+        cli.dispatch("/new another")
+        assert not cli.prompt.citations.answers
 
 
 def test_cli_unavailable_skills_do_not_run_offline_fixtures(tmp_path):

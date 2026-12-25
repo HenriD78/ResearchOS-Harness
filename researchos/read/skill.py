@@ -22,15 +22,28 @@ class Claim(Record):
 
 
 class Reading(Record):
-    answered: bool
+    answered: bool = Field(description="True when any passage supports an answer or part of an answer.")
     claims: list[Claim] = Field(default_factory=list)
 
 
+def _source_id(passage: Passage) -> str:
+    # Workspace IDs contain file-version hashes that small models struggle to copy.
+    if passage.paper_id.startswith("pdf:"):
+        return passage.id.removeprefix(passage.paper_id + "-")
+    return passage.id
+
+
+def _sources(passages: list[Passage]) -> dict[str, Passage]:
+    return {_source_id(p): p for p in passages}
+
+
 def _prompt(question: str, title: str, passages: list[Passage], rejected: list[str]) -> str:
-    excerpts = [{"passage_id": p.id, "page": p.page, "text": p.text} for p in passages]
+    excerpts = [{"passage_id": _source_id(p), "page": p.page, "text": p.text} for p in passages]
     prompt = (f"Paper: {json.dumps(title, ensure_ascii=False)}\n"
               f"Passages:\n{json.dumps(excerpts, ensure_ascii=False, indent=1)}\n"
-              f"Question: {json.dumps(question, ensure_ascii=False)}")
+              f"Question: {json.dumps(question, ensure_ascii=False)}\n"
+              "Give up to four cited facts that answer the topic, even if the question asks "
+              "for a longer explanation or a full course. A supported partial answer counts as answered.")
     if rejected:
         prompt += ("\nA previous attempt failed verification. Fix these problems, or set "
                    "answered to false:\n- " + "\n- ".join(rejected))
@@ -41,12 +54,12 @@ def _verify(claim: Claim, by_id: dict[str, Passage], question: str) -> tuple[Ref
     """Return a reference in the source's own words, or the reason to withhold the claim."""
     passage = by_id.get(claim.passage_id)
     if passage is None:
-        return None, f"Unknown passage_id {claim.passage_id!r}."
+        return None, f"Unknown passage_id {claim.passage_id!r}. Choose from {', '.join(by_id)}."
     if not claim.statement.strip():
         return None, "Empty statement."
     quote = locate(claim.quote, passage.text)
     if quote is None:
-        return None, f"Quote is not in {passage.id}: {claim.quote[:200]!r}."
+        return None, f"Quote is not in {_source_id(passage)}: {claim.quote[:200]!r}."
     if len(quote.split()) < MIN_QUOTE_WORDS:
         return None, f"Quote is too short to check: {quote!r}."
     if TABLE_ROW.search(quote):
@@ -77,7 +90,7 @@ def preview_draft(prefix: str, question: str, passages: list[Passage]) -> tuple[
     # Hold a number until its last digit is known.
     statement = re.sub(r"\d+(?:[.,]\d+)*[.,]?$", "", claim.statement)
     claim = claim.model_copy(update={"statement": statement})
-    ref, _ = _verify(claim, {p.id: p for p in passages}, question)
+    ref, _ = _verify(claim, _sources(passages), question)
     if ref and supported(ref, passages):
         return " ".join(statement.split()), ref
     return None
@@ -94,7 +107,7 @@ def preview(prefix: str, question: str, passages: list[Passage]) -> list[tuple[s
         return []
     decoder = json.JSONDecoder()
     remaining = prefix[start.end():].lstrip()
-    by_id = {p.id: p for p in passages}
+    by_id = _sources(passages)
     checked = []
     while remaining.startswith("{"):
         try:
@@ -126,7 +139,7 @@ def _render(kept: list[tuple[str, Ref]], withheld: int) -> tuple[str, list[Ref]]
 def execute(plan: Plan, ctx: Context) -> Answer:
     paper = ctx.call("paper", paper_id=plan.paper_ids[0])
     passages = ctx.call("passages", paper=paper, query=plan.question)
-    by_id = {p.id: p for p in passages}
+    by_id = _sources(passages)
 
     kept, rejected = [], []
     # A second attempt runs only when no claim survived. With routing, that is at

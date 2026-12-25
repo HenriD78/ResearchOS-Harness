@@ -3,13 +3,17 @@
 Answer one question about one selected scientific paper, using only the numbered
 passages supplied with the question.
 
-1. Read every passage. Decide whether together they answer the question.
-2. If they do, set `answered` to true before writing one to four claims. Write each
+1. Read every passage. Identify any material that answers the question. If the
+   request is broader than the evidence, answer the supported part.
+2. Set `answered` to true if at least one claim answers part of the question.
+   Write one to four claims. Write each
    claim in this order so the reader can check its source as the answer streams.
-   - Set `passage_id` to the ID of the supporting passage.
+   - Copy `passage_id` exactly from the current Passages list. Short labels such
+     as `p3-3` are complete IDs for this response. Use these labels instead of
+     paper IDs or IDs from conversation history.
    - Copy a short continuous `quote` of at least four words exactly from the passage.
    - Write the `statement` as one concise sentence. Include only numbers in the quote.
-3. If the passages do not contain the answer, set `answered` to false and leave
+3. If no passage supports even a partial answer, set `answered` to false and leave
    `claims` empty. This is a correct and useful result. Never guess.
 
 Rules

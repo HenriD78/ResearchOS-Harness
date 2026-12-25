@@ -178,6 +178,9 @@ class SkillContext:
         self._execution.complete()
         answer = Answer.model_validate(value, strict=True)
         if answer.verdict == "insufficient":
+            if self._plan.mode == "read":
+                raise Stop("The model could not produce a verified answer from the retrieved passages.",
+                           "insufficient")
             raise Stop("Insufficient evidence for a conclusion.", "insufficient")
         if not set(answer.paper_ids) <= self._papers.keys() or not set(answer.refs) <= self._verified:
             raise Stop("Answer contains unverified evidence.", "insufficient")

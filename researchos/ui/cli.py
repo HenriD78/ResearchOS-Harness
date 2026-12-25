@@ -49,7 +49,7 @@ class Terminal:
         history = [m.content for m in messages if m.role == "user"]
         folder = self.settings.workspace_dir
         name = "default" if folder == DEFAULT_WORKSPACE.resolve() else folder.name or folder.anchor
-        self.prompt = Prompt(history, workspace=name) if self.interactive else None
+        self.prompt = Prompt(history, workspace=name, messages=messages) if self.interactive else None
 
     def info(self, text: str, style="dim"):
         self.console.print(Text("  " + render.clean(text), style))
@@ -90,7 +90,7 @@ class Terminal:
         if not saved.messages:
             raise ValueError("Cannot open this conversation. Use /sessions to list saved conversations.")
         self.activate(arg, saved)
-        render.transcript(self.console, saved, self.settings)
+        render.transcript(self.console, saved, self.settings, interactive_sources=self.prompt is not None)
 
     def switch_workspace(self, name: str, *, create: bool):
         current = self.controller.registry.workspace
@@ -174,7 +174,10 @@ class Terminal:
         self.latest = reply
         if reply.tokens is not None:
             self.tokens = reply.tokens
-        render.result(self.console, reply, self.settings)
+        if self.prompt and reply.answer and reply.answer.refs:
+            saved = self.controller.handle(Request(session_id=self.sid, action="resume"))
+            self.prompt.citations.update(saved.messages)
+        render.result(self.console, reply, self.settings, interactive_sources=self.prompt is not None)
 
     def reset(self) -> bool:
         root = self.controller.registry.workspace.storage_root

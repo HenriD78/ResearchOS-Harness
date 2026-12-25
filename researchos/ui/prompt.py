@@ -15,6 +15,7 @@ from rich.cells import cell_len, set_cell_size
 
 from .commands import COMMANDS
 from .render import clean
+from .sources import CitationPanel
 
 STYLE = Style.from_dict({
     "bottom-toolbar": "noreverse",
@@ -75,14 +76,17 @@ def completing_command():
 
 
 class Prompt:
-    def __init__(self, history=(), *, workspace=""):
+    def __init__(self, history=(), *, workspace="", messages=()):
         self.workspace = workspace
+        self.citations = CitationPanel(messages)
         self.session = PromptSession(
             history=InMemoryHistory(history), key_bindings=bindings(), style=STYLE,
+            mouse_support=Condition(lambda: bool(self.citations.answers)),
             completer=CommandCompleter(), reserve_space_for_menu=6,
             complete_while_typing=Condition(completing_command),
             placeholder=FormattedText([("class:muted", "Ask a research question or type /help")]),
         )
+        self.session.app.layout.container.children.insert(0, self.citations.container)
 
     def read(self, status: str) -> str:
         def message():

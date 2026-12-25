@@ -105,12 +105,14 @@ streams a citation first, the terminal checks its quote and displays the sentenc
 as it arrives. The validated answer replaces the draft. Use `/trace` for operation
 details, including retrieval and fallback information.
 
-Reading answers show small numbered markers. Open `/sources` and use ↑ or ↓ to select
-a citation. Enter or Space expands or collapses that quote independently. Use ← or →
-to browse earlier or later cited answers and Esc to close. Use `/sources 2` to print
-the second excerpt from the latest cited answer. Check that the quote on the indicated
-PDF page supports the claim. Redirected output skips animation and `/sources` prints
-all excerpts from the latest cited answer.
+Click the citation count above the input to expand sources from any research mode.
+Click an individual citation to reveal or hide its quote. The ‹ and › controls switch
+between cited answers in the current conversation, including after `/resume`.
+Use `/sources` for keyboard navigation with ↑, ↓, Enter, Space, ←, → and Esc, or
+`/sources 2` to print the second excerpt from the latest cited answer. Check that
+the quote on the indicated PDF page supports the claim. Mouse controls require an
+interactive terminal with mouse reporting. Redirected output skips animation and
+`/sources` prints all excerpts from the latest cited answer.
 
 The prompt shows cumulative input and output tokens for the current conversation.
 `/status` breaks them down by direction. Counts include routing, summaries and answer
