@@ -4,10 +4,10 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from researchos.contracts import Answer, Comparison, Paper, Passage, Plan, Ref
 
-from .events import Stop
+from .events import LiveEvent, Stop
 from .execution import Execution
 from .history import CHARS_PER_TOKEN, model_history
-from .providers.base import ModelProvider
+from .providers.base import ModelProvider, StreamingProvider
 from .registry import Registry, SHARED_TOOLS, SIGNATURES
 
 EVIDENCE_TOKENS = 4000
@@ -40,7 +40,36 @@ class SkillContext:
         # Leave current evidence intact, including page numbers and quotes.
         text = policy + (history if len(history) <= available else "") + task
         return self._execution.invoke(None, {"prompt": text}, TypeAdapter(schema),
-                                      lambda: self._provider.generate(text, schema))
+                                      lambda: self._generate(text, schema))
+
+    def _generate[T: BaseModel](self, text: str, schema: type[T]) -> T:
+        session = self._execution.session
+        if session.on_event is None or not isinstance(self._provider, StreamingProvider):
+            return self._provider.generate(text, schema)
+
+        preview = self._registry.skills[self._plan.mode].preview
+        shown = set()
+        buffer = ""
+
+        def receive(chunk: str):
+            nonlocal buffer, preview
+            buffer += chunk
+            session.notify(LiveEvent("model_progress", count=len(buffer)))
+            if not preview or "}" not in chunk:
+                return
+            try:
+                for statement, ref in preview(buffer, self._plan.question, list(self._passages)):
+                    if (statement, ref) in shown or ref.paper_id not in self._plan.paper_ids:
+                        continue
+                    if any((ref.paper_id, ref.passage_id, ref.page) == (p.paper_id, p.id, p.page)
+                           for p in self._passages):
+                        shown.add((statement, ref))
+                        session.notify(LiveEvent("claim_verified", statement=statement, ref=ref))
+            except Exception:
+                # Optional previews cannot affect final validation or trigger another request.
+                preview = None
+
+        return self._provider.generate_stream(text, schema, receive)
 
     def call(self, name: str, **args):
         path = None

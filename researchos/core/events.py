@@ -1,4 +1,24 @@
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Literal
+
+from researchos.contracts import Event, Plan, Ref
+
+
+@dataclass(frozen=True)
+class LiveEvent:
+    """Request-local updates. No prompts, raw model chunks or tool payloads."""
+    kind: Literal["plan_ready", "tool_start", "tool_end", "model_start", "model_progress",
+                  "model_end", "claim_verified", "retry", "checkpoint_reused", "blocked", "run_end"]
+    event: Event | None = None
+    purpose: str = "skill"
+    count: int | None = None
+    statement: str = ""
+    ref: Ref | None = None
+    plan: Plan | None = None
+
+
+Observer = Callable[[LiveEvent], None]
 
 
 class Stop(Exception):

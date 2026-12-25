@@ -1,0 +1,228 @@
+"""Run with python -m researchos.ui.cli or the researchos console script."""
+
+import argparse
+import sys
+from pathlib import Path
+from uuid import uuid4
+
+from rich.console import Console
+from rich.text import Text
+
+from researchos.bootstrap import build_cli
+from researchos.contracts import Reply, Request
+from researchos.core.catalog import pdf_id, pdf_name
+from researchos.core.controller import Controller
+from researchos.core.events import Stop
+
+from . import commands, render, sessions
+from .live import Activity
+from .prompt import Prompt
+
+
+class Terminal:
+    def __init__(self, controller: Controller, console: Console, *, demo: bool = False):
+        self.controller = controller
+        self.settings = controller.settings
+        self.console = console
+        self.demo = demo
+        self.interactive = sys.stdin.isatty() and console.is_interactive
+        self.model = render.model_name(self.settings, demo)
+        self.activate()
+        try:
+            controller.registry.workspace.remember()
+        except OSError:
+            self.info("Could not save this workspace for future visits.", "yellow")
+
+    def activate(self, sid: str = "", saved: Reply | None = None):
+        self.sid = sid or uuid4().hex[:12]
+        self.latest = saved
+        messages = saved.messages if saved else []
+        self.pdf = next((key for m in reversed(messages) if m.role == "user"
+                         for key in m.paper_ids if pdf_name(key)), None)
+        history = [m.content for m in messages if m.role == "user"]
+        self.prompt = Prompt(history) if self.interactive else None
+
+    def info(self, text: str, style="dim"):
+        self.console.print(Text("  " + render.clean(text), style))
+
+    def status(self):
+        events = self.latest.events if self.latest else []
+        return render.clean(f"{self.sid} · {self.model} · {render.usage(events, self.settings)}")
+
+    def switch(self, command: str, arg: str):
+        choices = self.controller.list_sessions() if not arg or command == "/new" else []
+        if command == "/new":
+            if arg and any(s.id == arg for s in choices):
+                raise ValueError("This conversation exists. Use /resume to reopen it.")
+            self.activate(arg)
+            self.info(f"New conversation · {self.sid}", render.ACCENT)
+            return
+        if not arg:
+            if not choices:
+                self.info("No saved conversations in this workspace.")
+                return
+            if command == "/continue":
+                arg = choices[0].id
+            elif self.interactive:
+                arg = sessions.pick(choices, self.sid)
+                if not arg:
+                    return
+            else:
+                for s in choices:
+                    self.info(f"{s.id} · {s.title} · {s.status} · {sessions.age(s)}")
+                return
+        saved = self.controller.handle(Request(session_id=arg, action="resume"))
+        if not saved.messages:
+            raise ValueError("Cannot open this conversation. Use /sessions to list saved conversations.")
+        self.activate(arg, saved)
+        render.transcript(self.console, saved, self.settings)
+
+    def list_items(self, arg: str):
+        workspace = self.controller.registry.workspace
+        if arg != "papers":
+            self.info("Workspaces", render.ACCENT)
+            for root in workspace.known_workspaces():
+                active = root == workspace.root
+                label = "  · active" if active else ""
+                path = render.short_path(root)
+                style = "bold" if active else ""
+                if len(path + label) + 2 > self.console.width:
+                    self.info(root.name + label, style)
+                    self.console.print(Text("    " + path, "dim"), soft_wrap=True)
+                else:
+                    self.info(path + label, style)
+            self.info("Use /list papers here or start ResearchOS with --workspace <folder>.")
+            return
+        if self.demo:
+            from researchos.demo.fixtures import PAPERS
+
+            self.info("Synthetic papers", render.ACCENT)
+            for paper in PAPERS.values():
+                self.info(f"{paper.id}  ·  {paper.title}", "")
+            self.info("Try /read P01 accuracy.")
+            return
+        papers = workspace.list_papers()
+        self.info(f"Papers · {workspace.root.name or workspace.root.anchor}", render.ACCENT)
+        if not papers:
+            self.info("No PDFs found. Add a PDF to this folder or a subfolder.")
+            return
+        selected = pdf_name(self.pdf) if self.pdf else None
+        for path in papers:
+            active = path == selected
+            row = Text("  " + render.clean(path), "bold" if active else "")
+            if active:
+                row.append("  · selected", render.ACCENT)
+            self.console.print(row, soft_wrap=True)
+        self.info("Select a paper with /pdf <path>.")
+
+    def select_pdf(self, arg: str):
+        if self.demo:
+            raise ValueError("The offline demo uses P01 and P02. Restart without --demo for workspace PDFs.")
+        if not arg:
+            raise ValueError("Use /pdf <workspace-relative path>, for example /pdf papers/my paper.pdf")
+        relative = arg[1:-1] if len(arg) > 1 and arg[0] in ("'", '"') and arg[-1] == arg[0] else arg
+        self.pdf = pdf_id(self.controller.registry.workspace, relative)
+        self.info(f"Selected {relative} · Ask a question with /read.", render.ACCENT)
+
+    def submit(self, req: Request):
+        if req.action == "trace":
+            render.trace(self.console, self.controller.handle(req))
+            return
+        planning = req.action == "plan"
+        if (not planning and self.pdf and self.latest and self.latest.status == "planned"
+                and self.latest.plan.mode == "read" and self.pdf not in self.latest.plan.paper_ids):
+            raise ValueError("PDF selection changed. Submit a new question before /run.")
+        prior = self.latest.events if self.latest else []
+        with Activity(self.console, self.settings, planning, prior) as activity:
+            reply = self.controller.handle(req, on_event=activity)
+        if not planning and not activity.rows and reply.status == "done":
+            self.info("Restored saved answer.")
+        self.latest = reply
+        render.result(self.console, reply, self.settings)
+
+    def dispatch(self, line: str) -> bool:
+        if not line.strip():
+            return True
+        command, arg = commands.parse(line)
+        if command == "/exit":
+            return False
+        if command in ("/new", "/resume", "/sessions", "/continue"):
+            self.switch(command, arg)
+        elif command == "/list":
+            self.list_items(arg)
+        elif command == "/pdf":
+            self.select_pdf(arg)
+        elif command == "/help":
+            render.help_commands(self.console)
+        elif command == "/clear":
+            if self.interactive:
+                self.console.clear()
+        elif command == "/tools":
+            render.tools(self.console, self.controller.registry)
+        elif command == "/status":
+            self.info(self.status(), render.ACCENT)
+            self.info(f"Workspace · {render.short_path(self.settings.workspace_dir)}")
+            self.info(f"Status · {self.latest.status if self.latest else 'new'}")
+            if self.pdf:
+                self.info(f"PDF · {pdf_name(self.pdf)}")
+        else:
+            self.submit(commands.request(self.sid, command, arg, self.pdf))
+        return True
+
+    def run(self, args):
+        render.welcome(self.console, self.settings, self.demo)
+        if args.session:
+            sid = args.session.strip()
+            if not sid:
+                raise ValueError("Provide a conversation ID.")
+            if any(s.id == sid for s in self.controller.list_sessions()):
+                self.switch("/resume", sid)
+            else:
+                self.activate(sid)
+                self.info(f"New conversation · {self.sid}")
+        elif args.resume or args.latest:
+            self.switch("/continue" if args.latest else "/resume", "")
+        while True:
+            try:
+                line = self.prompt.read(self.status()) if self.prompt else input()
+            except EOFError:
+                break
+            except KeyboardInterrupt:
+                continue
+            try:
+                if not self.dispatch(line):
+                    break
+            except KeyboardInterrupt:
+                self.latest = self.controller.handle(Request(session_id=self.sid, action="resume"))
+                self.info("Interrupted. Inspect /trace or use /resume to review the conversation.", "yellow")
+                if self.latest.status == "planned":
+                    render.result(self.console, self.latest, self.settings)
+            except (Stop, ValueError) as error:
+                self.info(str(error), "yellow")
+            except OSError:
+                self.info("Cannot access the selected workspace or session.", "red")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="researchos", description="ResearchOS · local research terminal")
+    parser.add_argument("--workspace", type=Path, help="existing research folder")
+    parser.add_argument("--demo", action="store_true", help="use isolated offline synthetic examples")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--resume", action="store_true", help="open the conversation picker")
+    group.add_argument("--continue", dest="latest", action="store_true", help="resume the latest conversation")
+    group.add_argument("--session", metavar="ID", help="open or create a named conversation")
+    args = parser.parse_args(argv)
+    try:
+        controller = build_cli(workspace=args.workspace, demo=args.demo)
+    except (OSError, ValueError):
+        parser.error("Check config.toml and select an existing workspace outside private session storage.")
+    try:
+        Terminal(controller, Console(), demo=args.demo).run(args)
+    except (KeyboardInterrupt, EOFError):
+        return
+    except ValueError as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()

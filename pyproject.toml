@@ -9,7 +9,10 @@ description = "ResearchOS v1 research skill controller"
 requires-python = ">=3.12"
 license = "LicenseRef-MITNC-1.0"
 license-files = ["LICENSE"]
-dependencies = ["pydantic>=2.10,<3"]
+dependencies = ["pydantic>=2.10,<3", "rich>=13.9,<16", "prompt_toolkit>=3.0.48,<4"]
+
+[project.scripts]
+researchos = "researchos.ui.cli:main"
 
 [project.optional-dependencies]
 gemini = ["google-genai>=1.38,<3", "python-dotenv>=1,<2"]

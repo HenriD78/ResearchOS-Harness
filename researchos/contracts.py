@@ -124,6 +124,8 @@ class Plugin:
     tools: Mapping[str, Callable[..., Any]]
     execute: Callable[[Plan, Context], Answer]
     version: str = "1"
+    # Optional pure projection of a partial structured response onto checked citations.
+    preview: Callable[[str, str, list[Passage]], list[tuple[str, Ref]]] | None = None
 
 
 class MissingDependencyError(ImportError):

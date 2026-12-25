@@ -17,6 +17,7 @@
 
 <p align="center">
   <a href="#quickstart">Quickstart</a> ·
+  <a href="#terminal">Terminal</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#deep-paper-understanding">PDF reading</a> ·
   <a href="#models">Models</a> ·
@@ -26,18 +27,26 @@
 
 ## Quickstart
 
-Run the offline demo from the repository root with Python 3.12 or newer.
-It uses two synthetic papers and a temporary JSONL conversation file. You can try it without a model or API key.
+Start the terminal from the repository root with Python 3.12 or newer.
+The offline demo uses two synthetic papers and works without a model or API key.
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -c requirements.lock -e '.[test]'
-python -m examples.v1.demo
+researchos --demo
 ```
 
-**Did P01 outperform P02 on retrieval accuracy?** The [demo](examples/v1/demo.py) prints a plan,
-automatically approves it, then returns a JSON answer and a trace of six tool calls.
+Try these commands in the terminal. The first run streams two scripted claims through
+the reading skill's citation checks. The second compares the two synthetic experiments.
+
+```text
+/read P01 What was the retrieval accuracy?
+/run
+/compare P01 P02 Compare retrieval accuracy
+/run
+/trace
+```
 
 | Paper | Accuracy | Evaluation split |
 |:------|---------:|:-----------------|
@@ -45,6 +54,61 @@ automatically approves it, then returns a JSON answer and a trace of six tool ca
 | P02   | 81%      | Validation       |
 
 **Verdict · `incompatible`** — The papers used different evaluation splits, so the scores cannot establish which method performed better.
+
+For the original noninteractive JSON example, run `python -m examples.v1.demo`. It
+automatically approves one comparison in a temporary conversation.
+
+## Terminal
+
+Install the reading extra, configure [Ollama or Gemini](#models), then select an existing
+research folder. You can also launch the client with `python -m researchos.ui.cli`.
+
+```sh
+python -m pip install -c requirements.lock -e '.[reading]'
+researchos --workspace ~/Papers --session experiments
+```
+
+In the terminal, `/list` shows folders opened by the CLI with the same session storage.
+The active workspace appears first. Use `/list papers` to see PDFs in that folder
+and its subfolders. Copy a relative path into `/pdf`. Spaces are fine.
+
+```text
+/list
+/list papers
+/pdf experiments/my paper.pdf
+/read How was the test set constructed?
+/run
+```
+
+The terminal shows the proposed plan and permissions before execution. During a run,
+it shows tool calls, retries, model activity, elapsed time and budget usage. With a
+streaming model, complete reading claims appear as their quotes and numbers pass the
+local checks. The final answer replaces the live display after full validation. Check
+that each cited passage actually supports the conclusion. Redirected output contains
+the final answer and operation summaries without animation.
+
+| Action | Command or key |
+|---|---|
+| Plan a task | Type a question, `/plan`, `/read`, `/research` or `/compare` with a question |
+| Approve or continue an interrupted plan | `/run` |
+| Inspect events, tools or usage | `/trace`, `/tools`, `/status` |
+| Start a conversation | `/new [name]` or Ctrl+N |
+| Switch conversations | `/resume`, `/sessions` or Ctrl+O, then type to filter and use ↑ ↓ Enter or Esc |
+| Resume by ID or latest activity | `/resume <id>` or `/continue` |
+| Complete commands or recall inputs | Tab or ↑ ↓ |
+| Interrupt work | Ctrl+C |
+| Clear the terminal | `/clear` or Ctrl+L |
+| Get help or exit | `/help`, `/exit` or Ctrl+D |
+
+Conversations save automatically from the first planning request. Reopen the same
+workspace from the same working directory with `--resume` for the picker, `--continue`
+for the latest session or `--session <id>` to open or create a named one. A resumed
+conversation restores the transcript and pending plan. Use `/run` to continue interrupted
+work. Selecting another PDF requires a new question. Keep session files private.
+
+Live mode currently supports workspace PDF reading. Discovery and comparison await
+their live plugins. Use `--demo` for the synthetic workflows and their separate saved
+conversations. The shared file tools are available to approved skills.
 
 ## How it works
 

@@ -1,6 +1,7 @@
 """Local HTTP only. Never pull a model or follow a redirect."""
 
 import json
+from collections.abc import Callable
 from http.client import HTTPConnection, HTTPException
 
 from pydantic import BaseModel
@@ -14,7 +15,7 @@ class Ollama:
         self.settings = settings
         self._checked = False
 
-    def _request(self, path: str, payload: dict | None = None) -> dict:
+    def _request(self, path: str, payload: dict | None = None, on_text=None) -> dict:
         conn = HTTPConnection("127.0.0.1", self.settings.ollama_port, timeout=self.settings.timeout)
         try:
             if payload is None:
@@ -24,6 +25,8 @@ class Ollama:
             response = conn.getresponse()
             if response.status != 200:
                 raise ProviderError(f"Ollama returned HTTP {response.status}.")
+            if on_text is not None:
+                return self._stream(response, on_text)
             body = json.loads(response.read())
         except TimeoutError:
             raise
@@ -34,6 +37,25 @@ class Ollama:
         if not isinstance(body, dict) or body.get("error"):
             raise ProviderError("Invalid Ollama response.")
         return body
+
+    @staticmethod
+    def _stream(response, on_text):
+        pieces = []
+        for line in response:
+            if not line.strip():
+                continue
+            chunk = json.loads(line)
+            if not isinstance(chunk, dict) or chunk.get("error"):
+                raise ProviderError("Invalid Ollama stream.")
+            message = chunk.get("message")
+            if not isinstance(message, dict) or not isinstance(message.get("content"), str):
+                raise ProviderError("Invalid Ollama message.")
+            if text := message["content"]:
+                pieces.append(text)
+                on_text(text)
+            if chunk.get("done") is True:
+                return {**chunk, "message": {"content": "".join(pieces)}}
+        raise ProviderError("Ollama response incomplete or truncated.")
 
     def _check(self):
         name = self.settings.ollama_model
@@ -47,14 +69,18 @@ class Ollama:
         raise ProviderError("Choose an installed local tag from ollama list.")
 
     def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
+        return self.generate_stream(prompt, schema, None)
+
+    def generate_stream[T: BaseModel](self, prompt: str, schema: type[T],
+                                      on_text: Callable[[str], None] | None) -> T:
         if not self._checked:
             self._check()
         body = self._request("/api/chat", {
             "model": self.settings.ollama_model,
             "messages": [{"role": "user", "content": prompt}],
-            "format": schema.model_json_schema(), "stream": False, "think": False,
+            "format": schema.model_json_schema(), "stream": on_text is not None, "think": False,
             "options": {"temperature": 0, "num_predict": self.settings.max_tokens},
-        })
+        }, on_text)
         usage.set((body.get("prompt_eval_count"), body.get("eval_count")))
         message = body.get("message")
         if (body.get("done") is not True or body.get("done_reason") == "length"

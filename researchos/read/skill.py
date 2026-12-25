@@ -3,10 +3,10 @@
 import json
 import re
 
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from researchos.contracts import Answer, Context, Passage, Plan, Record, Ref
-from researchos.evidence import locate
+from researchos.evidence import locate, supported
 
 MIN_QUOTE_WORDS = 3
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
@@ -56,6 +56,35 @@ def _verify(claim: Claim, by_id: dict[str, Passage], question: str) -> tuple[Ref
     if missing:
         return None, f"The quote does not contain these numbers: {', '.join(missing)}."
     return Ref(paper_id=passage.paper_id, passage_id=passage.id, page=passage.page, quote=quote), ""
+
+
+def preview(prefix: str, question: str, passages: list[Passage]) -> list[tuple[str, Ref]]:
+    """Only decode fully closed claim objects after an explicit positive answer.
+
+    Other JSON field orders wait for the full response. Never guess missing fields
+    or treat an unfinished string as a complete quote.
+    """
+    start = re.match(r'^\s*\{\s*"answered"\s*:\s*true\s*,\s*"claims"\s*:\s*\[', prefix)
+    if not start:
+        return []
+    decoder = json.JSONDecoder()
+    remaining = prefix[start.end():].lstrip()
+    by_id = {p.id: p for p in passages}
+    checked = []
+    while remaining.startswith("{"):
+        try:
+            data, end = decoder.raw_decode(remaining)
+            claim = Claim.model_validate(data, strict=True)
+        except (json.JSONDecodeError, ValidationError):
+            break
+        ref, _ = _verify(claim, by_id, question)
+        if ref and supported(ref, passages):
+            checked.append((" ".join(claim.statement.split()), ref))
+        remaining = remaining[end:].lstrip()
+        if not remaining.startswith(","):
+            break
+        remaining = remaining[1:].lstrip()
+    return checked
 
 
 def _render(kept: list[tuple[str, Ref]], withheld: int) -> tuple[str, list[Ref]]:

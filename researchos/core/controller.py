@@ -6,13 +6,13 @@ from researchos.contracts import Answer, Plan, Reply, Request, Route
 
 from .config import Settings
 from .context import SkillContext
-from .events import Stop
+from .events import Observer, Stop
 from .execution import Execution
 from .history import CHARS_PER_TOKEN
 from .providers.base import ModelProvider
 from .registry import PERMISSIONS, Registry
 from .router import route
-from .sessions import SessionError, SessionManager, fingerprint
+from .sessions import SessionError, SessionInfo, SessionManager, fingerprint, list_sessions
 
 
 class Controller:
@@ -21,10 +21,13 @@ class Controller:
         self.registry = registry
         self.provider = provider
 
-    def handle(self, request: Request) -> Reply:
+    def list_sessions(self) -> list[SessionInfo]:
+        return list_sessions(self.settings, self.registry.workspace)
+
+    def handle(self, request: Request, *, on_event: Observer | None = None) -> Reply:
         sid = request.session_id
         try:
-            session = SessionManager(self.settings, sid, self.registry.workspace)
+            session = SessionManager(self.settings, sid, self.registry.workspace, on_event=on_event)
             if request.action in ("trace", "resume"):
                 session.load()
                 return session.reply(transcript=request.action == "resume")

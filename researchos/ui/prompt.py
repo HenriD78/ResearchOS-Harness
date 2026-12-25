@@ -1,0 +1,82 @@
+"""Line editing and local history, scoped to the current conversation."""
+
+import os
+from shutil import get_terminal_size
+
+from prompt_toolkit import PromptSession
+from prompt_toolkit.application import get_app
+from prompt_toolkit.completion import Completer, Completion
+from prompt_toolkit.filters import Condition, has_completions
+from prompt_toolkit.formatted_text import FormattedText
+from prompt_toolkit.history import InMemoryHistory
+from prompt_toolkit.key_binding import KeyBindings
+from prompt_toolkit.styles import Style
+
+from .commands import COMMANDS
+
+STYLE = Style.from_dict({
+    "bottom-toolbar": "noreverse",
+    "accent": "bold" if "NO_COLOR" in os.environ else "#0d9488 bold",
+    "muted": "dim",
+    "completion-menu.completion.current": "reverse",
+})
+
+
+class CommandCompleter(Completer):
+    def get_completions(self, document, complete_event):
+        value = document.text_before_cursor.lower()
+        if value.startswith("/"):
+            for command, tip in COMMANDS.items():
+                if command.startswith(value):
+                    yield Completion(command, start_position=-len(value), display_meta=tip)
+
+
+def bindings():
+    keys = KeyBindings()
+
+    @keys.add("c-o")
+    def sessions(event):
+        event.app.exit(result="/resume")
+
+    @keys.add("c-n")
+    def new(event):
+        event.app.exit(result="/new")
+
+    @keys.add("escape", filter=has_completions)
+    def cancel(event):
+        event.current_buffer.cancel_completion()
+
+    return keys
+
+
+def divider():
+    return "─" * max(1, get_terminal_size().columns - 1) + "\n"
+
+
+def completing_command():
+    value = get_app().current_buffer.text.lower()
+    return bool(value) and any(name.startswith(value) for name in COMMANDS)
+
+
+class Prompt:
+    def __init__(self, history=()):
+        self.session = PromptSession(
+            history=InMemoryHistory(history), key_bindings=bindings(), style=STYLE,
+            completer=CommandCompleter(), reserve_space_for_menu=6,
+            complete_while_typing=Condition(completing_command),
+            placeholder=FormattedText([("class:muted", "Ask a research question or type /help")]),
+        )
+
+    def read(self, status: str) -> str:
+        def message():
+            lines = []
+            # prompt_toolkit hides bottom toolbars when the terminal cannot
+            # report its cursor position. Keep the session visible there too.
+            if not get_app().renderer.height_is_known and not get_app().is_done:
+                lines.append(("class:muted", "  " + status + "\n"))
+            return FormattedText([*lines, ("class:muted", divider()), ("class:accent", " ❯ ")])
+
+        return self.session.prompt(
+            message,
+            bottom_toolbar=lambda: FormattedText([("class:muted", divider() + "  " + status)]),
+        )

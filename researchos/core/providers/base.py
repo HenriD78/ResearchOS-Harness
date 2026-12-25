@@ -1,5 +1,6 @@
+from collections.abc import Callable
 from contextvars import ContextVar
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel
 
@@ -11,6 +12,12 @@ usage: ContextVar[tuple[int | None, int | None]] = ContextVar("usage", default=(
 
 class ModelProvider(Protocol):
     def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T: ...
+
+
+@runtime_checkable
+class StreamingProvider(ModelProvider, Protocol):
+    def generate_stream[T: BaseModel](self, prompt: str, schema: type[T],
+                                      on_text: Callable[[str], None]) -> T: ...
 
 
 class ProviderError(Exception):

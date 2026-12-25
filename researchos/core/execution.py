@@ -8,7 +8,7 @@ from pydantic import TypeAdapter, ValidationError
 from researchos.contracts import MissingDependencyError, ToolError
 
 from .config import Settings
-from .events import Stop
+from .events import LiveEvent, Stop
 from .providers.base import ProviderError, usage
 from .sessions import SessionError, SessionManager, fingerprint
 
@@ -62,7 +62,9 @@ class Execution:
             if saved.signature != signature:
                 raise Stop("Execution sequence changed. Create a new plan.")
             if saved.result is not None:
-                return result.validate_json(json.dumps(saved.result), strict=True)
+                restored = result.validate_json(json.dumps(saved.result), strict=True)
+                self.session.notify(LiveEvent("checkpoint_reused", saved.event))
+                return restored
             # A crash can also occur after a failed attempt was committed but
             # before the terminal reply was saved. Never repeat a permanent fault.
             previous = saved.event
@@ -124,6 +126,7 @@ class Execution:
             })
             self.session.finish(event, position, encoded)
             if retry:
+                self.session.notify(LiveEvent("retry", event))
                 continue
             if failure:
                 raise failure

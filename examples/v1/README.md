@@ -1,6 +1,7 @@
 # ResearchOS v1 · Student 1
 
-Use Python 3.12 from the repository root. The minimal local install requires Pydantic v2.
+Use Python 3.12 from the repository root. The local install includes Pydantic v2,
+Rich and prompt_toolkit.
 The lock file captures the full development environment, including the optional Gemini SDK
 and PyMuPDF. Use `.[reading,test]` instead of `.[test]` below to include the PDF tests.
 
@@ -52,6 +53,28 @@ clarification. Send the complete revised question and IDs with another plan requ
 - Give independent trials separate session IDs. Tool and model events count physical attempts.
   A blocked operation has its own event. Phase timings cover the current request, including
   its calls. Avoid counting nested timings twice. Token fields can be null.
+
+### Live updates
+
+Use `controller = build_cli(workspace=...)` from `researchos.bootstrap` for the
+workspace PDF adapter. The terminal runs `controller.handle(request, on_event=callback)`.
+The optional synchronous callback receives a `LiveEvent` when a plan is ready, an
+operation starts or ends, generation progresses, a claim passes checks, a retry or
+checkpoint is used, or a request finishes. Progress counts describe received characters.
+The returned `Reply` is authoritative. A completed replay emits no new work.
+
+Providers can implement `generate_stream(prompt, schema, on_text)` alongside
+`generate(prompt, schema)`. The return type is the same validated record. A skill
+can supply the optional pure `Plugin.preview(prefix, question, passages)` function
+to return checked statement and reference pairs. The reading skill waits for
+complete claim objects following a positive `answered` field. Other field orders
+wait for the full result. The ordinary `check_refs` call remains mandatory. Only
+validated final answers enter the visible transcript. Private checkpoints may include
+structured drafts and excerpts.
+
+`controller.list_sessions()` returns workspace-local IDs, first-question titles,
+last activity timestamps and statuses, newest first. It reads logs without repairing
+incomplete tails. The CLI's `--demo` sessions use a separate `demo/` subdirectory.
 
 ## Conversation history
 
@@ -194,7 +217,7 @@ Tools receive keyword arguments. Implement `execute(plan, ctx) -> Answer` using
 Pass a Pydantic model class for typed generation. Resolve papers before retrieval.
 Verify references against retrieved passages before returning them. Comparison findings
 follow plan order and include the verified refs. The final verdict must match the comparison.
-See `fixtures.py` for example plugin definitions.
+See the [shared synthetic fixtures](../../researchos/demo/fixtures.py) for example plugin definitions.
 
 Raise `ToolError("NOT_FOUND")`, `ToolError("NO_TEXT")`, `ToolError("INSUFFICIENT")`
 or `ToolError("TRANSIENT")` for expected tool failures. A transient fault or

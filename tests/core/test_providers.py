@@ -124,3 +124,55 @@ def test_opt_in_smoke(name):
         pytest.skip("Set RESEARCHOS_LIVE_PROVIDER to opt into this network test.")
     client = provider(Settings(provider=name))
     assert client.generate("Return mode read.", Route).mode == "read"
+
+
+def test_local_stream_control_and_usage(local):
+    chunks = [
+        {"message": {"content": '{"mode":', "thinking": "private"}, "done": False},
+        {"message": {"content": '"read"}'}, "done": True, "done_reason": "stop",
+         "prompt_eval_count": 40, "eval_count": 10},
+    ]
+    stream = Mock(status=200)
+    stream.__iter__ = Mock(return_value=iter(json.dumps(d).encode() + b"\n" for d in chunks))
+    local.getresponse.side_effect = [tags(), stream]
+    parts = []
+    result = Ollama(Settings()).generate_stream("test", Route, parts.append)
+    assert result.mode == "read"
+    assert parts == ['{"mode":', '"read"}'] and usage.get() == (40, 10)
+    body = json.loads(local.request.call_args.args[2])
+    assert body["stream"] is True and body["think"] is False
+    assert local.close.call_count == 2
+
+
+@pytest.mark.parametrize("last", [b"", b'{"error":"private text"}\n',
+                                  b'{"done":true,"done_reason":"length","message":{"content":""}}\n'])
+def test_local_truncated_stream(local, last):
+    stream = Mock(status=200)
+    stream.__iter__ = Mock(return_value=iter([b'{"message":{"content":"{}"}}\n', last]))
+    local.getresponse.side_effect = [tags(), stream]
+    with pytest.raises(ProviderError) as err:
+        Ollama(Settings()).generate_stream("q", Route, lambda part: None)
+    assert "private text" not in str(err.value)
+    assert local.request.call_count == 2 and local.close.call_count == 2
+
+
+def test_gemini_stream_and_usage(google, monkeypatch):
+    monkeypatch.setenv("GOOGLE_AI_STUDIO", "fake-secret")
+    generate = google.return_value.models.generate_content_stream
+    generate.return_value = iter([
+        Mock(text='{"mode":', candidates=[Mock(finish_reason=None)], usage_metadata=None),
+        Mock(text='"compare"}', candidates=[Mock(finish_reason="STOP")],
+             usage_metadata=Mock(prompt_token_count=57, candidates_token_count=7)),
+    ])
+    pieces = []
+    model = provider(Settings(provider="gemini"))
+    assert model.generate_stream("q", Route, pieces.append).mode == "compare"
+    assert pieces == ['{"mode":', '"compare"}']
+    assert usage.get() == (57, 7)
+    assert generate.call_args.kwargs["config"]["response_json_schema"] == Route.model_json_schema()
+    assert not generate.call_args.kwargs["config"].get("automatic_continuation", False)
+    google.return_value.models.generate_content.assert_not_called()
+    generate.return_value = iter([Mock(text='{"mode":"read"}', candidates=[Mock(finish_reason=None)],
+                                       usage_metadata=None)])
+    with pytest.raises(ProviderError):
+        model.generate_stream("q", Route, pieces.append)

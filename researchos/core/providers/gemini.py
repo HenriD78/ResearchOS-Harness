@@ -1,4 +1,5 @@
 import os
+from collections.abc import Callable
 from functools import cached_property
 from pathlib import Path
 
@@ -29,19 +30,42 @@ class Gemini:
         })
 
     def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
+        return self.generate_stream(prompt, schema, None)
+
+    def generate_stream[T: BaseModel](self, prompt: str, schema: type[T],
+                                      on_text: Callable[[str], None] | None) -> T:
         try:
-            response = self.client.models.generate_content(
-                model=self.settings.gemini_model, contents=prompt,
-                config={"response_mime_type": "application/json",
-                        "response_json_schema": schema.model_json_schema(),
-                        "max_output_tokens": self.settings.max_tokens},
-            )
-            counts = response.usage_metadata
-            if counts:
-                usage.set((counts.prompt_token_count, counts.candidates_token_count))
-            if not response.candidates or response.candidates[0].finish_reason != "STOP":
+            models = self.client.models
+            from google.genai.types import GenerateContentConfig
+
+            config = {"response_mime_type": "application/json",
+                      "response_json_schema": schema.model_json_schema(),
+                      "max_output_tokens": self.settings.max_tokens}
+            if "automatic_continuation" in GenerateContentConfig.model_fields:
+                config["automatic_continuation"] = False
+            kwargs = dict(model=self.settings.gemini_model, contents=prompt, config=config)
+            responses = (models.generate_content_stream(**kwargs) if on_text is not None
+                         else [models.generate_content(**kwargs)])
+            pieces = []
+            finish = None
+            try:
+                for response in responses:
+                    counts = response.usage_metadata
+                    if counts:
+                        usage.set((counts.prompt_token_count, counts.candidates_token_count))
+                    if response.candidates:
+                        finish = response.candidates[0].finish_reason or finish
+                    # The SDK's text projection excludes thought parts.
+                    if part := response.text:
+                        pieces.append(part)
+                        if on_text is not None:
+                            on_text(part)
+            finally:
+                if hasattr(responses, "close"):
+                    responses.close()
+            if finish != "STOP":
                 raise ProviderError("Gemini response incomplete or blocked.")
-            text = response.text
+            text = "".join(pieces)
         except (TimeoutError, ProviderError):
             raise
         except Exception:

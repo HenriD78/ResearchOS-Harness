@@ -15,7 +15,7 @@ from pydantic import JsonValue, ValidationError
 from researchos.contracts import Answer, ConversationMessage, Event, Plan, Reply, Request
 
 from .config import Settings
-from .events import Stop
+from .events import LiveEvent, Observer, Stop
 from .session_entries import (
     ENTRY, Approval, Blocked, Compaction, Entry, FileMutation, Header, Message, ModelChange,
     OperationEnd, OperationStart, RunEnd,
@@ -199,19 +199,62 @@ class SessionState:
         self.pending = None
 
 
+@dataclass(frozen=True)
+class SessionInfo:
+    id: str
+    title: str
+    updated: datetime
+    status: str
+
+
+def _directory(settings: Settings, workspace: Workspace) -> Path:
+    root = settings.session_dir.resolve()
+    return root if workspace.is_default else root / workspace.id
+
+
+def list_sessions(settings: Settings, workspace: Workspace) -> list[SessionInfo]:
+    """Read this workspace's valid logs without taking a writer lock or repairing tails."""
+    sessions = []
+    for path in _directory(settings, workspace).glob("*.jsonl"):
+        try:
+            if path.is_symlink() or not path.is_file():
+                continue
+            with path.open("rb") as stream:
+                header = Header.model_validate_json(stream.readline(), strict=True)
+            manager = SessionManager(settings, header.id, workspace)
+            if manager.path != path:
+                continue
+            manager.load()
+            if manager.state.messages and manager.updated:
+                title = " ".join(manager.state.messages[0].content.split())[:80]
+                sessions.append(SessionInfo(header.id, title or header.id, manager.updated,
+                                            manager.state.status))
+        except (OSError, SessionError, ValidationError):
+            continue
+    return sorted(sessions, key=lambda item: item.updated, reverse=True)
+
+
 class SessionManager:
-    def __init__(self, settings: Settings, session_id: str, workspace: Workspace | None = None):
+    def __init__(self, settings: Settings, session_id: str, workspace: Workspace | None = None,
+                 *, on_event: Observer | None = None):
         self.started = perf_counter()
         self.settings = settings
         self.id = session_id
         self.workspace = workspace or Workspace(settings)
-        directory = settings.session_dir.resolve()
-        if not self.workspace.is_default:
-            directory = directory / self.workspace.id
-        self.path = directory / f"{fingerprint(session_id)}.jsonl"
+        self.path = _directory(settings, self.workspace) / f"{fingerprint(session_id)}.jsonl"
+        self.on_event = on_event
         self.state = SessionState()
+        self.updated: datetime | None = None
         self._last_id = None
         self._writing = False
+
+    def notify(self, update: LiveEvent):
+        if self.on_event:
+            try:
+                self.on_event(update)
+            except Exception:
+                # A broken terminal must never retry, cancel or change an approved operation.
+                self.on_event = None
 
     @contextmanager
     def writer(self):
@@ -237,6 +280,7 @@ class SessionManager:
 
     def load(self):
         self.state = SessionState()
+        self.updated = None
         self._last_id = None
         try:
             stream = self.path.open("r+b" if self._writing else "rb")
@@ -264,6 +308,7 @@ class SessionManager:
                     entry = ENTRY.validate_json(line, strict=True)
                     require(entry.parentId == self._last_id and entry.id not in seen)
                     self.state.apply(entry)
+                    self.updated = entry.timestamp
                     seen.add(entry.id)
                     self._last_id = entry.id
                 if unterminated and self._writing:
@@ -297,6 +342,7 @@ class SessionManager:
         # request and the next writer rebuilds its state from disk.
         self.state.apply(entry)
         self._write(entry)
+        self.updated = entry.timestamp
         self._last_id = entry.id
 
     def begin(self, request: Request):
@@ -320,6 +366,7 @@ class SessionManager:
         content = f"{plan.mode} · {plan.question}\nAllowed tools: {', '.join(plan.allowed_tools)}"
         self._append("message", role="assistant", content=content, plan=plan,
                      mode=plan.mode, paper_ids=plan.paper_ids, signature=signature, event=event)
+        self.notify(LiveEvent("plan_ready", event, plan=plan.model_copy(deep=True)))
 
     def approve(self):
         message = "Resuming approved plan." if self.state.run_id else "Approved."
@@ -332,19 +379,25 @@ class SessionManager:
         selected, ranked = self.state.selections(status, answer)
         self._append("run_end", event=self._event(status, message), answer=answer,
                      selected=selected, ranked=ranked)
+        self.notify(LiveEvent("run_end", self.state.events[-1]))
 
     def blocked(self, tool: str, message: str, path: str | None = None):
         self._append("blocked", event=Event(step=len(self.state.events) + 1, kind="blocked",
                                             tool=tool, outcome=message, path=path))
+        self.notify(LiveEvent("blocked", self.state.events[-1]))
 
     def start(self, position: int, signature: str, kind: str, tool: str | None, purpose: str,
               path: str | None = None) -> Event:
         event = Event(step=len(self.state.events) + 1, kind=kind, tool=tool, outcome="started", path=path)
         self._append("operation_start", event=event, position=position, purpose=purpose, signature=signature)
+        self.notify(LiveEvent("tool_start" if tool else "model_start", event, purpose))
         return event
 
     def finish(self, event: Event, position: int, result: JsonValue):
+        purpose = self.state.pending.purpose
         self._append("operation_end", event=event, position=position, result=result)
+        count = len(result) if isinstance(result, list) else None
+        self.notify(LiveEvent("tool_end" if event.tool else "model_end", event, purpose, count))
 
     def mutation_intent(self, intent: MutationIntent):
         self._append("file_mutation", position=self.state.pending.position, intent=intent)

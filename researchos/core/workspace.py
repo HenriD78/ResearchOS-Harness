@@ -23,6 +23,11 @@ def digest(data: bytes | None) -> str | None:
     return hashlib.sha256(data).hexdigest() if data is not None else None
 
 
+def _allowed_part(part: str) -> bool:
+    return bool(part and not part.startswith(".") and part.casefold() not in PROTECTED_DIRS
+                and "\x00" not in part and ":" not in part and "\\" not in part)
+
+
 class Workspace:
     def __init__(self, settings: Settings, *, explicit=False):
         self.root = settings.workspace_dir.expanduser().resolve()
@@ -36,12 +41,62 @@ class Workspace:
         if self.root.is_relative_to(self.session_dir):
             raise ValueError("Workspace must be outside private session storage.")
 
+    def remember(self):
+        """One private record per canonical folder, independent of conversation logs."""
+        self.session_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        record = self.session_dir / f"{self.id}.workspace"
+        data = os.fsencode(self.root)
+        if not record.is_symlink() and record.is_file() and record.read_bytes() == data:
+            return
+        with NamedTemporaryFile(dir=self.session_dir, delete=False) as stream:
+            temporary = Path(stream.name)
+            try:
+                stream.write(data)
+                stream.close()
+                os.replace(temporary, record)
+            finally:
+                temporary.unlink(missing_ok=True)
+
+    def known_workspaces(self) -> list[Path]:
+        others = []
+        for record in self.session_dir.glob("*.workspace"):
+            try:
+                if record.stem == self.id or record.is_symlink() or not record.is_file():
+                    continue
+                data = record.read_bytes()
+                if digest(data) != record.stem:
+                    continue
+                root = Path(os.fsdecode(data))
+                if root.is_absolute() and root.is_dir() and root.resolve() == root:
+                    others.append(root)
+            except (OSError, ValueError, RuntimeError):
+                continue
+        return [self.root, *sorted(others, key=lambda path: str(path).casefold())]
+
+    def list_papers(self) -> list[str]:
+        """List selectable PDFs without loading documents or following links."""
+        if self.root.resolve() != self.root:
+            raise Stop("Workspace location changed.")
+        papers = []
+        for folder, directories, files in self.root.walk():
+            directories[:] = [name for name in directories
+                              if _allowed_part(name) and folder / name != self.session_dir]
+            for name in files:
+                if not name.lower().endswith(".pdf"):
+                    continue
+                relative = (folder / name).relative_to(self.root).as_posix()
+                try:
+                    if self.path(relative).is_file():
+                        papers.append(relative)
+                except (Stop, OSError):
+                    continue
+        return sorted(papers, key=str.casefold)
+
     def relative(self, path: str, *, writing=False) -> str:
         # Reject Windows absolute paths too, even on Unix.
         parts = path.split("/")
-        if (Path(path).is_absolute() or PureWindowsPath(path).drive or "\\" in path
-                or any(not part or part.startswith(".") or part.casefold() in PROTECTED_DIRS
-                       or "\x00" in part or ":" in part for part in parts)):
+        if (Path(path).is_absolute() or PureWindowsPath(path).drive
+                or not all(_allowed_part(part) for part in parts)):
             raise Stop("File path must stay inside the research workspace.")
         candidate = self.root.joinpath(*parts)
         suffix = candidate.suffix.lower()

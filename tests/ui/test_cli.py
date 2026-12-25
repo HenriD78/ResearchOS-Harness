@@ -1,0 +1,305 @@
+from datetime import UTC, datetime
+from io import StringIO
+from unittest.mock import Mock
+
+import pytest
+from prompt_toolkit.application import create_app_session
+from prompt_toolkit.document import Document
+from prompt_toolkit.input import create_pipe_input
+from prompt_toolkit.output import DummyOutput
+from rich.console import Console
+
+from researchos.bootstrap import build_cli
+from researchos.contracts import Request
+from researchos.core.config import Settings
+from researchos.core.events import Stop
+from researchos.core.sessions import SessionInfo
+from researchos.ui import commands, render, sessions
+from researchos.ui.cli import Terminal, main
+from researchos.ui.prompt import CommandCompleter, Prompt
+
+
+def screen(width=80):
+    return Console(width=width, file=StringIO(), force_terminal=False, color_system=None)
+
+
+def test_commands_and_completion():
+    for value, expected in [("/read", "read"), ("/compare", "compare"), ("/research", "discover")]:
+        req = commands.request("test", *commands.parse(value + "   test"))
+        assert req.mode == expected and req.action == "plan" and req.question == "test"
+    assert commands.request("test", *commands.parse("What is it?")).mode is None
+    with pytest.raises(ValueError):
+        commands.parse("/run new question")
+    with pytest.raises(ValueError):
+        commands.parse("/shell")
+    choices = CommandCompleter().get_completions(Document("/re"), None)
+    assert {s.text for s in choices} == {"/read", "/research", "/resume"}
+    choices = CommandCompleter().get_completions(Document("/list p"), None)
+    assert [s.text for s in choices] == ["/list papers"]
+    with pytest.raises(ValueError, match="/list papers"):
+        commands.parse("/list papers ../other")
+
+
+def test_list_workspaces_survives_restart_and_marks_active(tmp_path):
+    settings = Settings(session_dir=tmp_path / "private")
+    first, second = tmp_path / "First project", tmp_path / "Second project"
+    first.mkdir()
+    second.mkdir()
+    Terminal(build_cli(settings, workspace=first), screen())
+    Terminal(build_cli(settings, workspace=second), screen())
+    cli = Terminal(build_cli(settings, workspace=first), screen(180))
+    cli.dispatch("/list")
+    output = cli.console.file.getvalue()
+    assert output.count("First project") == 1
+    assert "First project  · active" in output
+    assert output.index("First project") < output.index("Second project")
+    assert not cli.controller.list_sessions()
+    second.rename(tmp_path / "moved")
+    with cli.console.capture() as capture:
+        cli.dispatch("/list workspaces")
+    assert "Second project" not in capture.get()
+
+
+def test_list_papers_only_selectable_files_and_preserves_pending_plan(tmp_path):
+    folder = tmp_path / "project"
+    for subdir in ("papers", ".hidden", "tests", "private"):
+        (folder / subdir).mkdir(parents=True)
+    for name in ("Z.pdf", "papers/a paper.PDF", "readme.md", ".secret.pdf",
+                 ".hidden/h.pdf", "tests/t.pdf", "private/log.pdf"):
+        (folder / name).touch()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "other.pdf").touch()
+    (folder / "link.pdf").symlink_to(outside / "other.pdf")
+    (folder / "linked").symlink_to(outside, target_is_directory=True)
+    (folder / "hard.pdf").hardlink_to(outside / "other.pdf")
+    ctl = build_cli(Settings(session_dir=folder / "private"), workspace=folder)
+    cli = Terminal(ctl, screen())
+    cli.dispatch("/pdf papers/a paper.PDF")
+    cli.dispatch("/read What is the method?")
+    before = cli.sid, cli.pdf, cli.latest
+    ctl.handle = Mock(side_effect=AssertionError("Listing should stay local"))
+    with cli.console.capture() as capture:
+        cli.dispatch("/list")
+        cli.dispatch("/list papers")
+    output = capture.get()
+    assert "papers/a paper.PDF  · selected" in output
+    assert output.index("papers/a paper.PDF") < output.index("Z.pdf")
+    assert output.lower().count(".pdf") == 2 and "readme.md" not in output
+    assert (cli.sid, cli.pdf, cli.latest) == before
+    ctl.handle.assert_not_called()
+
+
+def test_list_papers_empty_and_demo(tmp_path):
+    folder = tmp_path / "project"
+    folder.mkdir()
+    settings = Settings(session_dir=tmp_path / "private")
+    cli = Terminal(build_cli(settings, workspace=folder), screen())
+    cli.dispatch("/list papers")
+    assert "No PDFs found" in cli.console.file.getvalue()
+    (folder / "local.pdf").touch()
+    demo = Terminal(build_cli(settings, workspace=folder, demo=True), screen(), demo=True)
+    demo.dispatch("/list papers")
+    output = demo.console.file.getvalue()
+    assert "P01" in output and "P02" in output and "local.pdf" not in output
+
+
+@pytest.mark.parametrize("width", [32, 80, 135])
+def test_scrollable_output_and_no_color(width, tmp_path):
+    console = screen(width)
+    ctl = build_cli(Settings(session_dir=tmp_path), demo=True)
+    render.welcome(console, ctl.settings, True)
+    cli = Terminal(ctl, console, demo=True)
+    for line in ("/help", "/tools", "/compare P01 P02 accuracy", "/run", "/trace", "/status"):
+        cli.dispatch(line)
+    output = console.file.getvalue()
+    assert "ResearchOS" in output and "▄▄▄▄" in output
+    assert "Incompatible" in output and "84%" in output
+    assert "\x1b" not in output and "operation_start" not in output
+    assert cli.latest.answer.verdict == "incompatible"
+
+
+def test_session_and_workspace_isolation(tmp_path):
+    settings = Settings(session_dir=tmp_path / "private")
+    a, b = tmp_path / "alpha", tmp_path / "beta"
+    a.mkdir()
+    b.mkdir()
+    ctl = build_cli(settings, workspace=a, demo=True)
+    cli = Terminal(ctl, screen(), demo=True)
+    cli.dispatch("/new data")
+    cli.dispatch("/research retrieval")
+    assert cli.latest.status == "planned" and len(cli.latest.events) == 1
+    assert not list(b.iterdir())
+    cli.dispatch("/new compare")
+    cli.dispatch("/compare P01 P02 accuracy")
+    cli.dispatch("/run")
+    assert cli.latest.status == "done"
+    assert not build_cli(settings, workspace=b, demo=True).list_sessions()
+    assert not build_cli(settings, workspace=a).list_sessions()
+    before = {p: p.read_bytes() for p in settings.session_dir.rglob("*.jsonl")}
+    assert len(before) == 2
+    reopened = build_cli(settings, workspace=a, demo=True)
+    items = reopened.list_sessions()
+    assert [s.id for s in items] == ["compare", "data"]
+    assert sessions.matches(items, "RETRIEVAL") == [items[1]]
+    cli = Terminal(reopened, screen(), demo=True)
+    cli.dispatch("/continue")
+    assert cli.sid == "compare" and cli.latest.answer.verdict == "incompatible"
+    cli.dispatch("/resume data")
+    assert cli.latest.status == "planned"
+    assert cli.latest.plan.mode == "discover" and len(cli.latest.messages) == 2
+    assert all(p.read_bytes() == data for p, data in before.items())
+    cli.dispatch("/run")
+    assert cli.latest.status == "done" and cli.latest.answer.paper_ids == ["P01", "P02"]
+    with pytest.raises(ValueError, match="exists"):
+        cli.dispatch("/new data")
+    with pytest.raises(ValueError, match="Cannot open"):
+        cli.dispatch("/resume missing")
+    assert cli.sid == "data"
+    assert [s.id for s in reopened.list_sessions()] == ["data", "compare"]
+
+
+def test_picker_and_shortcuts():
+    items = [SessionInfo(sid, title, datetime.now(UTC), "done")
+             for sid, title in [("s1", "First"), ("s2", "Second"), ("s3", "Last")]]
+    with create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
+        pipe.send_text("sec\r")
+        assert sessions.pick(items, "s1") == "s2"
+        pipe.send_text("\x1b[B\r")
+        assert sessions.pick(items, "s1") == "s2"
+        pipe.send_text("\x03")
+        assert sessions.pick(items, "s1") is None
+        pipe.send_text("\x0f")
+        prompt = Prompt()
+        assert prompt.read("test") == "/resume"
+        pipe.send_text("\x0e")
+        assert prompt.read("test") == "/new"
+
+
+def test_offline_entry_point(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("researchos.demo.sleep", lambda _: None)
+    monkeypatch.setattr("sys.stdin", StringIO("/read P01 accuracy\n/run\n/exit\n"))
+    main(["--demo", "--session", "a"])
+    output = capsys.readouterr().out
+    assert "Offline demo" in output and "84%" in output and "check_refs" in output
+    monkeypatch.setattr("sys.stdin", StringIO("/run\n/sessions\n"))
+    main(["--demo", "--continue"])
+    output = capsys.readouterr().out
+    assert "Conversation · a" in output and "Restored saved answer" in output
+    assert "Traceback" not in output
+
+
+def test_pdf_selection_and_approval(tmp_path):
+    folder = tmp_path / "papers"
+    folder.mkdir()
+    settings = Settings(session_dir=tmp_path / "sessions")
+    ctl = build_cli(settings, workspace=folder)
+    ctl.provider = Mock()
+    cli = Terminal(ctl, screen())
+    (folder / "test.pdf").touch()
+    (folder / "other.pdf").touch()
+    (folder / "link.pdf").symlink_to(folder / "test.pdf")
+    for path in ("../outside.pdf", str(folder / "test.pdf"), "link.pdf", ".hidden.pdf", "test.md"):
+        with pytest.raises(Stop):
+            cli.dispatch("/pdf " + path)
+    cli.dispatch("/pdf test.pdf")
+    assert not ctl.list_sessions()
+    cli.dispatch("/read What was the score?")
+    assert cli.latest.status == "planned"
+    assert not any(e.kind in ("model", "tool") for e in cli.latest.events)
+    cli.dispatch("/pdf other.pdf")
+    with pytest.raises(ValueError, match="selection changed"):
+        cli.dispatch("/run")
+    cli.dispatch("/pdf test.pdf")
+    (folder / "test.pdf").write_bytes(b"a different file")
+    cli.dispatch("/run")
+    assert cli.latest.status == "needs_input" and "PDF changed" in cli.latest.answer.markdown
+    ctl.provider.generate.assert_not_called()
+
+
+def test_live_pdf_and_resume_with_scripted_model(tmp_path):
+    pytest.importorskip("pymupdf")
+    from examples.reading.demo import PAGES, write_pdf
+
+    settings = Settings(session_dir=tmp_path / "sessions")
+    folder = tmp_path / "papers"
+    folder.mkdir()
+    write_pdf(folder / "my test.pdf", PAGES)
+    ctl = build_cli(settings, workspace=folder)
+    cli = Terminal(ctl, screen())
+    cli.dispatch("/new study")
+    cli.dispatch("/pdf my test.pdf")
+    cli.dispatch("/read What accuracy does the method reach?")
+    selected = cli.pdf
+    assert selected in cli.latest.plan.paper_ids
+    mock = Mock()
+    mock.generate.side_effect = lambda text, schema: schema.model_validate({
+        "answered": True, "claims": [
+            {"statement": "Accuracy reaches 84%.", "passage_id": selected + "-p2-1",
+             "quote": "The method reaches 84% accuracy"},
+        ],
+    })
+    restored = build_cli(settings, workspace=folder)
+    restored.provider = mock
+    cli = Terminal(restored, screen())
+    cli.dispatch("/resume study")
+    assert cli.pdf == selected
+    cli.dispatch("/run")
+    assert cli.latest.status == "done"
+    assert cli.latest.answer.refs[0].page == 2
+    assert "my test.pdf · PDF page 2" in cli.console.file.getvalue()
+    cli.dispatch("/run")
+    mock.generate.assert_called_once()
+    cli.dispatch("/new fresh")
+    assert not cli.pdf
+    cli.dispatch("/resume study")
+    cli.dispatch("How was it evaluated?")
+    assert cli.latest.plan.paper_ids == [selected]
+
+
+def test_listing_ignores_invalid_logs_and_preserves_partial_tails(tmp_path):
+    controller = build_cli(Settings(session_dir=tmp_path))
+    controller.handle(Request(session_id="test", action="plan", question="/read paper"))
+    path, = tmp_path.glob("*.jsonl")
+    before = path.read_bytes() + b'{"'
+    path.write_bytes(before)
+    (tmp_path / "bad.jsonl").write_text("bad")
+    (tmp_path / "other.jsonl").symlink_to(path)
+    assert [s.id for s in controller.list_sessions()] == ["test"]
+    assert path.read_bytes() == before
+
+
+def test_terminal_progress_during_generation_and_final_cleanup(tmp_path, monkeypatch):
+    from researchos.ui.live import Activity
+
+    monkeypatch.setattr("researchos.demo.sleep", lambda _: None)
+    controller = build_cli(Settings(session_dir=tmp_path), demo=True)
+    controller.handle(Request(session_id="test", action="plan", question="/read P01 score"))
+    console = screen()
+    frames = []
+    with Activity(console, controller.settings, False, []) as view:
+        def update(item):
+            view(item)
+            with console.capture() as capture:
+                console.print(view.frame())
+            frames.append((item.kind, capture.get()))
+
+        reply = controller.handle(Request(session_id="test", action="run"), on_event=update)
+    assert reply.status == "done"
+    first, second = [frame for kind, frame in frames if kind == "claim_verified"]
+    assert "Analyzing evidence" in first and "84%" in first and "test split" not in first
+    assert "test split" in second and "P01 · p. 1" in second
+    assert "84%" not in frames[-1][1] and "84%" not in console.file.getvalue()
+    assert not any("passage_id" in frame or "answered" in frame for _, frame in frames)
+
+
+def test_cli_unavailable_skills_do_not_run_offline_fixtures(tmp_path):
+    controller = build_cli(Settings(session_dir=tmp_path))
+    cli = Terminal(controller, screen())
+    cli.dispatch("/research retrieval")
+    assert cli.latest.status == "error" and "Missing discover" in cli.latest.answer.markdown
+    cli.dispatch("/compare P01 P02 accuracy")
+    assert cli.latest.status == "error" and "Missing compare" in cli.latest.answer.markdown
+    cli.dispatch("/run")
+    assert not any(e.kind in ("model", "tool") for e in cli.latest.events)
