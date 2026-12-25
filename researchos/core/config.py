@@ -6,6 +6,8 @@ from pydantic import Field, model_validator
 
 from researchos.contracts import Identifier, Record
 
+DEFAULT_WORKSPACE = Path(".researchos/workspace")
+
 
 class Settings(Record):
     provider: Literal["ollama", "gemini"] = "ollama"
@@ -13,7 +15,7 @@ class Settings(Record):
     ollama_port: int = Field(default=11434, ge=1, le=65535)
     gemini_model: Identifier = "gemini-3.5-flash-lite"
     session_dir: Path = Path(".researchos/sessions")
-    workspace_dir: Path = Path(".researchos/workspace")
+    workspace_dir: Path = DEFAULT_WORKSPACE
     context_budget: int = Field(default=8000, gt=0)
     history_budget: int = Field(default=1000, gt=0)
     keep_recent_tokens: int = Field(default=600, gt=0)

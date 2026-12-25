@@ -8,10 +8,10 @@ from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
 from tempfile import NamedTemporaryFile
 
-from .config import Settings
+from .config import DEFAULT_WORKSPACE, Settings
 from .events import Stop
+from .storage import storage_lock
 
-DEFAULT_WORKSPACE = Path(".researchos/workspace")
 TEXT_SUFFIXES = {".txt", ".md", ".markdown", ".csv", ".tsv", ".json", ".jsonl", ".rst", ".tex"}
 PROTECTED_NAMES = {"agents.md", "skill.md", "config.json", "credentials.json", "secrets.json",
                    "credentials.txt", "secrets.txt", "api_keys.txt"}
@@ -29,7 +29,7 @@ def _allowed_part(part: str) -> bool:
 
 
 class Workspace:
-    def __init__(self, settings: Settings, *, explicit=False):
+    def __init__(self, settings: Settings, *, explicit=False, demo=False):
         self.root = settings.workspace_dir.expanduser().resolve()
         self.is_default = self.root == DEFAULT_WORKSPACE.resolve()
         if (explicit or not self.is_default) and not self.root.is_dir():
@@ -37,25 +37,27 @@ class Workspace:
         if self.root.exists() and not self.root.is_dir():
             raise ValueError("Workspace must be a directory.")
         self.id = hashlib.sha256(os.fsencode(self.root)).hexdigest()
-        self.session_dir = settings.session_dir.expanduser().resolve()
-        if self.root.is_relative_to(self.session_dir):
+        self.storage_root = settings.session_dir.expanduser().absolute()
+        self.session_dir = (self.storage_root / "demo" if demo else self.storage_root).resolve()
+        if self.root.is_relative_to(self.storage_root.resolve()) or self.root.is_relative_to(self.session_dir):
             raise ValueError("Workspace must be outside private session storage.")
 
     def remember(self):
         """One private record per canonical folder, independent of conversation logs."""
-        self.session_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-        record = self.session_dir / f"{self.id}.workspace"
-        data = os.fsencode(self.root)
-        if not record.is_symlink() and record.is_file() and record.read_bytes() == data:
-            return
-        with NamedTemporaryFile(dir=self.session_dir, delete=False) as stream:
-            temporary = Path(stream.name)
-            try:
-                stream.write(data)
-                stream.close()
-                os.replace(temporary, record)
-            finally:
-                temporary.unlink(missing_ok=True)
+        with storage_lock(self.storage_root):
+            self.session_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+            record = self.session_dir / f"{self.id}.workspace"
+            data = os.fsencode(self.root)
+            if not record.is_symlink() and record.is_file() and record.read_bytes() == data:
+                return
+            with NamedTemporaryFile(dir=self.session_dir, delete=False) as stream:
+                temporary = Path(stream.name)
+                try:
+                    stream.write(data)
+                    stream.close()
+                    os.replace(temporary, record)
+                finally:
+                    temporary.unlink(missing_ok=True)
 
     def known_workspaces(self) -> list[Path]:
         others = []

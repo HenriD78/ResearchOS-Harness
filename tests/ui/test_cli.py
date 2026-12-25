@@ -33,7 +33,7 @@ def test_commands_and_completion():
     with pytest.raises(ValueError):
         commands.parse("/shell")
     choices = CommandCompleter().get_completions(Document("/re"), None)
-    assert {s.text for s in choices} == {"/read", "/research", "/resume"}
+    assert {s.text for s in choices} == {"/read", "/research", "/resume", "/reset"}
     choices = CommandCompleter().get_completions(Document("/list p"), None)
     assert [s.text for s in choices] == ["/list papers"]
     with pytest.raises(ValueError, match="/list papers"):

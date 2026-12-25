@@ -98,7 +98,14 @@ the final answer and operation summaries without animation.
 | Complete commands or recall inputs | Tab or ↑ ↓ |
 | Interrupt work | Ctrl+C |
 | Clear the terminal | `/clear` or Ctrl+L |
+| Reset ResearchOS and exit | `/reset`, then type `RESET` to confirm |
 | Get help or exit | `/help`, `/exit` or Ctrl+D |
+
+**Reset permanently deletes all files in `.researchos/workspace/`, including PDFs.**
+It also clears all live and demo conversations, plans, traces, checkpoints and remembered
+workspace paths in the configured session store. External project folders keep their
+files. ResearchOS preserves `config.toml`, `.env` and legacy SQLite databases.
+Press Enter to cancel. A successful reset exits the CLI so the next launch starts fresh.
 
 Conversations save automatically from the first planning request. Reopen the same
 workspace from the same working directory with `--resume` for the picker, `--continue`

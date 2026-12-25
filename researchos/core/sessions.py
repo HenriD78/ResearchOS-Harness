@@ -21,6 +21,7 @@ from .session_entries import (
     OperationEnd, OperationStart, RunEnd,
 )
 from .tools.types import MutationIntent
+from .storage import storage_lock
 from .workspace import Workspace, digest
 
 
@@ -259,6 +260,16 @@ class SessionManager:
     @contextmanager
     def writer(self):
         """Serialize planning and execution. Readers can observe committed progress."""
+        with storage_lock(self.workspace.storage_root), self._session_lock():
+            self._writing = True
+            try:
+                self.load()
+                yield
+            finally:
+                self._writing = False
+
+    @contextmanager
+    def _session_lock(self):
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with self.path.with_suffix(".lock").open("a+b") as lock:
             try:
@@ -271,12 +282,7 @@ class SessionManager:
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except OSError:
                 raise Stop("Session busy. Inspect the trace or try again later.") from None
-            self._writing = True
-            try:
-                self.load()
-                yield
-            finally:
-                self._writing = False
+            yield
 
     def load(self):
         self.state = SessionState()

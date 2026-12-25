@@ -20,6 +20,7 @@ COMMANDS = {
     "/tools": "List registered tools and missing integrations",
     "/status": "Show session, workspace, model and usage",
     "/clear": "Clear the terminal, keeping the conversation",
+    "/reset": "Erase saved sessions, workspace records and default workspace files",
     "/help": "Show commands and shortcuts",
     "/exit": "Quit ResearchOS",
 }

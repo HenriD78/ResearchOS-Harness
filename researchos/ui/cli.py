@@ -11,8 +11,10 @@ from rich.text import Text
 from researchos.bootstrap import build_cli
 from researchos.contracts import Reply, Request
 from researchos.core.catalog import pdf_id, pdf_name
+from researchos.core.config import DEFAULT_WORKSPACE
 from researchos.core.controller import Controller
 from researchos.core.events import Stop
+from researchos.core.storage import reset_storage
 
 from . import commands, render, sessions
 from .live import Activity
@@ -30,7 +32,7 @@ class Terminal:
         self.activate()
         try:
             controller.registry.workspace.remember()
-        except OSError:
+        except (OSError, Stop):
             self.info("Could not save this workspace for future visits.", "yellow")
 
     def activate(self, sid: str = "", saved: Reply | None = None):
@@ -140,12 +142,40 @@ class Terminal:
         self.latest = reply
         render.result(self.console, reply, self.settings)
 
+    def reset(self) -> bool:
+        root = self.controller.registry.workspace.storage_root
+        self.info("Reset ResearchOS and exit", "bold red")
+        self.info("This permanently deletes the following data", "yellow")
+        self.info(f"All live and demo sessions and workspace records in {root}", "")
+        self.info(f"All files, including PDFs, in {DEFAULT_WORKSPACE.absolute()}", "")
+        self.info("Other project folders, configuration and credentials are preserved.")
+        try:
+            confirmation = self.console.input("  Type RESET to erase this data or press Enter to cancel › ")
+        except (EOFError, KeyboardInterrupt):
+            confirmation = ""
+        if confirmation != "RESET":
+            self.info("Reset cancelled.")
+            return True
+        try:
+            reset_storage(root)
+        except (OSError, KeyboardInterrupt):
+            self.activate()
+            self.info("Reset incomplete. Some files may have been removed. Retry /reset.", "red")
+            return True
+        self.activate()
+        if self.interactive:
+            self.console.clear()
+        self.info("Reset complete. Start ResearchOS again for a fresh conversation.", render.ACCENT)
+        return False
+
     def dispatch(self, line: str) -> bool:
         if not line.strip():
             return True
         command, arg = commands.parse(line)
         if command == "/exit":
             return False
+        if command == "/reset":
+            return self.reset()
         if command in ("/new", "/resume", "/sessions", "/continue"):
             self.switch(command, arg)
         elif command == "/list":
