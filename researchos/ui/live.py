@@ -11,7 +11,7 @@ from researchos.contracts import Event
 from researchos.core.config import Settings
 from researchos.core.events import LiveEvent
 
-from .render import ACCENT, clean, display_id, duration, usage
+from .render import ACCENT, clean, display_id, duration, retrieval_label, usage
 
 ACTIVITY = {
     "paper": "Loading paper", "search": "Searching papers", "passages": "Finding relevant passages",
@@ -79,6 +79,7 @@ class Activity:
             label = event.tool or ACTIVITY[update.purpose]
             if event.path:
                 label += " · " + clean(event.path)
+            label += clean(retrieval_label(event))
             if update.count is not None:
                 label += f" · {update.count} result" + ("" if update.count == 1 else "s")
             if not ok:
@@ -99,7 +100,8 @@ class Activity:
             self.rows.append(Text(f"  ↻ Retrying {event.tool} after {event.outcome}", "yellow"))
         elif update.kind == "checkpoint_reused":
             self.previous = None
-            self.rows.append(Text(f"  ↳ Restored {event.tool or 'model'} checkpoint", "dim"))
+            self.rows.append(Text(f"  ↳ Restored {event.tool or 'model'} checkpoint"
+                                  + clean(retrieval_label(event)), "dim"))
         elif update.kind in ("plan_ready", "run_end"):
             self.claims.clear()
             return

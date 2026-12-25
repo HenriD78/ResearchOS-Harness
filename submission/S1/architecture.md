@@ -59,6 +59,13 @@ completed changes by their content hash. File locks coordinate concurrent conver
 in the same workspace. File reads supply context and scientific claims still require
 verified paper evidence.
 
+The shared passage tool uses local EmbeddingGemma cosine similarity by default and falls
+back to BM25 on embedding failure. Each controller caches vectors for up to 12 papers in
+memory, keyed by PDF content, extracted text and model digest. Embedding requests stay within
+the authorized passage operation and their count and fallback reason are saved in the trace.
+Checkpoint replay uses the stored passages and metadata. The
+[retrieval benchmark](retrieval_benchmark.md) records the model selection experiment.
+
 ## Tests and limitations
 
 Offline tests exercise permissions, invalid output, budget accounting, approval,

@@ -198,6 +198,27 @@ Copy [config.example.toml](config.example.toml) to `config.toml` in the reposito
 - **Gemini** is optional. Install `python -m pip install -c requirements.lock -e '.[gemini]'`,
   set `provider = "gemini"` and supply `GOOGLE_AI_STUDIO` in your environment or a local `.env` file.
   Google receives the prompt and any evidence included by the skill.
+- **EmbeddingGemma** is recommended for PDF passage retrieval with either generation
+  provider. Install it locally for semantic search. ResearchOS automatically falls back to
+  BM25 if the embedding model is unavailable or fails. Set `retrieval = "bm25"` to use
+  lexical retrieval offline.
+
+```sh
+ollama pull qwen3.5:4b
+ollama pull embeddinggemma-2:440m
+```
+
+| Model or dependency | Requirement |
+|---|---|
+| PyMuPDF (reading extra) | PDF reading |
+| `qwen3.5:4b` | Default local answer generation |
+| `embeddinggemma-2:440m` | Recommended for semantic passage retrieval, optional for ResearchOS |
+| BM25 | Built into ResearchOS |
+
+With `retrieval = "auto"` (the default), each controller caches embeddings for up to
+12 papers in memory. Embedding retrieval has a 15-second deadline by default
+(`embedding_timeout`), bounded by the configured timeout.
+See the [retrieval benchmark](submission/S1/retrieval_benchmark.md) for the selection results.
 
 ## Baselines
 

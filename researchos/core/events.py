@@ -1,8 +1,12 @@
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Literal
 
-from researchos.contracts import Event, Plan, Ref
+from researchos.contracts import Event, Plan, Ref, RetrievalInfo
+
+# Like provider usage, metadata belongs to the current synchronous tool attempt.
+retrieval_info: ContextVar[RetrievalInfo | None] = ContextVar("retrieval_info", default=None)
 
 
 @dataclass(frozen=True)

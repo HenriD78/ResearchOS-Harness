@@ -4,7 +4,8 @@ import math
 import re
 from collections import Counter
 
-from researchos.contracts import Paper, Passage
+from researchos.contracts import Paper, Passage, RetrievalInfo
+from researchos.core.events import retrieval_info
 
 from .pdf import load
 
@@ -59,6 +60,11 @@ def passages(paper: Paper, query: str, k: int = 4) -> list[Passage]:
     without content words ("summarize this paper") returns the opening passages.
     """
     found = load(paper)
+    retrieval_info.set(RetrievalInfo(method="bm25"))
+    return rank_bm25(found, query, k)
+
+
+def rank_bm25(found: list[Passage], query: str, k: int) -> list[Passage]:
     bibliography = _bibliography(found)
     documents = [Counter(terms(p.text)) for p in found]
 

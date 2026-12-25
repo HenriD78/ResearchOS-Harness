@@ -8,7 +8,7 @@ from pydantic import TypeAdapter, ValidationError
 from researchos.contracts import MissingDependencyError, ToolError
 
 from .config import Settings
-from .events import LiveEvent, Stop
+from .events import LiveEvent, Stop, retrieval_info
 from .providers.base import ProviderError, usage
 from .sessions import SessionError, SessionManager, fingerprint
 
@@ -87,6 +87,7 @@ class Execution:
             event = self.session.start(position, signature, kind, name, purpose, path)
             start = perf_counter()
             usage.set((None, None))
+            retrieval_token = retrieval_info.set(None)
             retry = False
             failure = None
             encoded = None
@@ -118,11 +119,15 @@ class Execution:
                 outcome, failure = "failed", exc
             except Exception:
                 outcome, failure = "failed", Stop(f"{name or 'Model'} failed.")
+            finally:
+                retrieval = retrieval_info.get()
+                retrieval_info.reset(retrieval_token)
             tokens_in, tokens_out = usage.get()
             event = event.model_copy(update={
                 "outcome": outcome, "elapsed_ms": round((perf_counter() - start) * 1000, 3),
                 "input_tokens": tokens_in if type(tokens_in) is int else None,
                 "output_tokens": tokens_out if type(tokens_out) is int else None,
+                "retrieval": retrieval if name == "passages" else None,
             })
             self.session.finish(event, position, encoded)
             if retry:

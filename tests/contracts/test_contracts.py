@@ -38,6 +38,14 @@ def test_file_event_round_trip():
     assert Reply.model_validate_json(reply.model_dump_json(), strict=True) == reply
 
 
+def test_passage_event_round_trip():
+    event = Event.model_validate_json(Path("examples/v1/passage_event.json").read_bytes(), strict=True)
+    assert event.retrieval.method == "embeddinggemma"
+    assert event.retrieval.embedding_requests == 1
+    assert Event.model_validate_json(event.model_dump_json(), strict=True) == event
+    assert Event(step=1, kind="tool", tool="passages", outcome="ok").retrieval is None
+
+
 def test_resume_fixture_and_transcript_contract():
     fixture = Path("examples/v1/resume.json")
     reply = Reply.model_validate_json(fixture.read_bytes(), strict=True)

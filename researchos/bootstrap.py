@@ -14,7 +14,7 @@ from .core.registry import PERMISSIONS, Registry
 from .core.workspace import Workspace
 
 
-def _installed():
+def _installed(settings):
     for mode in PERMISSIONS:
         name = f"researchos.{mode}"
         try:
@@ -23,7 +23,12 @@ def _installed():
             if exc.name != name:
                 raise
             continue
-        yield module.plugin()
+        if mode == "read":
+            from .evidence.semantic import Retriever
+
+            yield module.plugin(retriever=Retriever(settings))
+        else:
+            yield module.plugin()
 
 
 def build(settings: Settings | None = None, *, plugins: Iterable[Plugin] | None = None,
@@ -38,7 +43,7 @@ def _build(settings, plugins, model, workspace, workspace_pdfs, *, demo):
         settings = settings.model_copy(update={"workspace_dir": Path(workspace)})
     folder = Workspace(settings, explicit=workspace is not None, demo=demo)
     settings = settings.model_copy(update={"workspace_dir": folder.root, "session_dir": folder.session_dir})
-    plugins = _installed() if plugins is None else plugins
+    plugins = _installed(settings) if plugins is None else plugins
     if workspace_pdfs:
         from .core.catalog import with_workspace_pdfs
         plugins = with_workspace_pdfs(list(plugins), folder)

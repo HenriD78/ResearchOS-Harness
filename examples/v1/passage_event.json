@@ -1,0 +1,13 @@
+{
+  "step": 4,
+  "kind": "tool",
+  "tool": "passages",
+  "outcome": "ok",
+  "elapsed_ms": 14.1,
+  "retrieval": {
+    "method": "embeddinggemma",
+    "model": "embeddinggemma-2:440m",
+    "digest": "1740d08dd29c925b4290e2d1e10df4c1f9af977f637918c408f4215c23c249df",
+    "embedding_requests": 1
+  }
+}

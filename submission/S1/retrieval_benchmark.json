@@ -1,0 +1,462 @@
+{
+  "metadata": {
+    "model": "embeddinggemma-2:440m",
+    "digest": "1740d08dd29c925b4290e2d1e10df4c1f9af977f637918c408f4215c23c249df",
+    "ollama": "0.40.26",
+    "python": "3.12.1",
+    "pymupdf": "1.28.2",
+    "machine": "arm64",
+    "warmup_ms": 31.39
+  },
+  "corpus": {
+    "1706.03762v7": {
+      "index_ms": 2083.71,
+      "passages": 93,
+      "sha256": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697"
+    },
+    "2002.08909v1": {
+      "index_ms": 2862.6,
+      "passages": 133,
+      "sha256": "0ec1a7ab3de5514c6d3baa8af0322816d4ee7cd4c14b9f2c450cbc9da9e6b363"
+    },
+    "2004.04906v3": {
+      "index_ms": 2835.38,
+      "passages": 121,
+      "sha256": "3e67fc1a9977715acf722d85f0b7d124b03715e975f6310a4d6c12094190912f"
+    },
+    "2005.11401v4": {
+      "index_ms": 3798.03,
+      "passages": 173,
+      "sha256": "23e3249e9a1e75418d82efecab0ea8c4d033b89c93742f63208d47ce01f21233"
+    },
+    "2210.03629v3": {
+      "index_ms": 5405.9,
+      "passages": 236,
+      "sha256": "f285b0971ae4a790e402fb93966bed3adde2cf0a04977d08b2b40d6ab0cace69"
+    },
+    "2302.04761v1": {
+      "index_ms": 3978.69,
+      "passages": 178,
+      "sha256": "6d7483d94653008e40c2058a1c22441c92e3713dae278b6361e8efc447c99522"
+    },
+    "2303.17651v2": {
+      "index_ms": 6759.62,
+      "passages": 321,
+      "sha256": "81e44592314d80218ad108d3490cd0b84ba5962fefd5c84819987afd77a57087"
+    },
+    "2305.10601v2": {
+      "index_ms": 2545.95,
+      "passages": 107,
+      "sha256": "79c5237e3f63953a73f2b0d6894327702ee1f7e981450c251bb1b5cb4f8d7b8f"
+    },
+    "2307.03172v3": {
+      "index_ms": 3619.77,
+      "passages": 156,
+      "sha256": "653b29619eae2ae4b361d7bdcdc06db4bedcb1b0eabe31814036beca8c1af0b1"
+    }
+  },
+  "results": {
+    "custom": {
+      "bm25": {
+        "n": 72,
+        "hit1": 36,
+        "hit4": 42,
+        "mrr4": 0.5289,
+        "median_ms": 12.765,
+        "p95_ms": 24.973,
+        "negatives": 9,
+        "empty_negative": 2
+      },
+      "dense": {
+        "n": 72,
+        "hit1": 48,
+        "hit4": 59,
+        "mrr4": 0.7222,
+        "median_ms": 14.125,
+        "p95_ms": 20.767,
+        "negatives": 9,
+        "empty_negative": 0
+      },
+      "rrf": {
+        "n": 72,
+        "hit1": 41,
+        "hit4": 51,
+        "mrr4": 0.6296,
+        "median_ms": 27.726,
+        "p95_ms": 42.166,
+        "negatives": 9,
+        "empty_negative": 0
+      },
+      "alternate": {
+        "n": 72,
+        "hit1": 36,
+        "hit4": 53,
+        "mrr4": 0.6076,
+        "median_ms": 27.709,
+        "p95_ms": 42.141,
+        "negatives": 9,
+        "empty_negative": 0
+      },
+      "dense_first": {
+        "n": 72,
+        "hit1": 48,
+        "hit4": 62,
+        "mrr4": 0.7326,
+        "median_ms": 27.72,
+        "p95_ms": 42.151,
+        "negatives": 9,
+        "empty_negative": 0
+      }
+    },
+    "initial": {
+      "bm25": {
+        "n": 48,
+        "hit1": 22,
+        "hit4": 26,
+        "mrr4": 0.4913,
+        "median_ms": 14.004,
+        "p95_ms": 24.712,
+        "negatives": 6,
+        "empty_negative": 1
+      },
+      "dense": {
+        "n": 48,
+        "hit1": 35,
+        "hit4": 40,
+        "mrr4": 0.7691,
+        "median_ms": 13.96,
+        "p95_ms": 15.937,
+        "negatives": 6,
+        "empty_negative": 0
+      },
+      "rrf": {
+        "n": 48,
+        "hit1": 27,
+        "hit4": 34,
+        "mrr4": 0.6285,
+        "median_ms": 27.873,
+        "p95_ms": 41.839,
+        "negatives": 6,
+        "empty_negative": 0
+      },
+      "alternate": {
+        "n": 48,
+        "hit1": 22,
+        "hit4": 39,
+        "mrr4": 0.6198,
+        "median_ms": 27.858,
+        "p95_ms": 41.824,
+        "negatives": 6,
+        "empty_negative": 0
+      },
+      "dense_first": {
+        "n": 48,
+        "hit1": 35,
+        "hit4": 43,
+        "mrr4": 0.7847,
+        "median_ms": 27.867,
+        "p95_ms": 41.834,
+        "negatives": 6,
+        "empty_negative": 0
+      }
+    },
+    "validation": {
+      "bm25": {
+        "n": 24,
+        "hit1": 14,
+        "hit4": 16,
+        "mrr4": 0.6042,
+        "median_ms": 11.769,
+        "p95_ms": 26.234,
+        "negatives": 3,
+        "empty_negative": 1
+      },
+      "dense": {
+        "n": 24,
+        "hit1": 13,
+        "hit4": 19,
+        "mrr4": 0.6285,
+        "median_ms": 14.556,
+        "p95_ms": 20.767,
+        "negatives": 3,
+        "empty_negative": 0
+      },
+      "rrf": {
+        "n": 24,
+        "hit1": 14,
+        "hit4": 17,
+        "mrr4": 0.6319,
+        "median_ms": 27.023,
+        "p95_ms": 42.194,
+        "negatives": 3,
+        "empty_negative": 0
+      },
+      "alternate": {
+        "n": 24,
+        "hit1": 14,
+        "hit4": 14,
+        "mrr4": 0.5833,
+        "median_ms": 27.008,
+        "p95_ms": 42.179,
+        "negatives": 3,
+        "empty_negative": 0
+      },
+      "dense_first": {
+        "n": 24,
+        "hit1": 13,
+        "hit4": 19,
+        "mrr4": 0.6285,
+        "median_ms": 27.016,
+        "p95_ms": 42.188,
+        "negatives": 3,
+        "empty_negative": 0
+      }
+    },
+    "S3": {
+      "bm25": {
+        "n": 4,
+        "hit1": 4,
+        "hit4": 4,
+        "mrr4": 1.0,
+        "median_ms": 7.66,
+        "p95_ms": 20.006,
+        "negatives": 3,
+        "empty_negative": 1
+      },
+      "dense": {
+        "n": 4,
+        "hit1": 3,
+        "hit4": 4,
+        "mrr4": 0.875,
+        "median_ms": 14.874,
+        "p95_ms": 19.265,
+        "negatives": 3,
+        "empty_negative": 1
+      },
+      "rrf": {
+        "n": 4,
+        "hit1": 4,
+        "hit4": 4,
+        "mrr4": 1.0,
+        "median_ms": 22.48,
+        "p95_ms": 39.298,
+        "negatives": 3,
+        "empty_negative": 1
+      },
+      "alternate": {
+        "n": 4,
+        "hit1": 4,
+        "hit4": 4,
+        "mrr4": 1.0,
+        "median_ms": 22.461,
+        "p95_ms": 39.273,
+        "negatives": 3,
+        "empty_negative": 1
+      },
+      "dense_first": {
+        "n": 4,
+        "hit1": 3,
+        "hit4": 4,
+        "mrr4": 0.875,
+        "median_ms": 22.471,
+        "p95_ms": 39.282,
+        "negatives": 3,
+        "empty_negative": 1
+      }
+    },
+    "direct": {
+      "bm25": {
+        "n": 36,
+        "hit1": 32,
+        "hit4": 35,
+        "mrr4": 0.9167,
+        "median_ms": 13.798,
+        "p95_ms": 35.588,
+        "negatives": 0,
+        "empty_negative": 0
+      },
+      "dense": {
+        "n": 36,
+        "hit1": 32,
+        "hit4": 36,
+        "mrr4": 0.9352,
+        "median_ms": 13.985,
+        "p95_ms": 22.138,
+        "negatives": 0,
+        "empty_negative": 0
+      },
+      "rrf": {
+        "n": 36,
+        "hit1": 32,
+        "hit4": 36,
+        "mrr4": 0.9398,
+        "median_ms": 28.033,
+        "p95_ms": 50.979,
+        "negatives": 0,
+        "empty_negative": 0
+      },
+      "alternate": {
+        "n": 36,
+        "hit1": 32,
+        "hit4": 35,
+        "mrr4": 0.9236,
+        "median_ms": 28.016,
+        "p95_ms": 50.955,
+        "negatives": 0,
+        "empty_negative": 0
+      },
+      "dense_first": {
+        "n": 36,
+        "hit1": 32,
+        "hit4": 36,
+        "mrr4": 0.9352,
+        "median_ms": 28.023,
+        "p95_ms": 50.966,
+        "negatives": 0,
+        "empty_negative": 0
+      }
+    },
+    "paraphrase": {
+      "bm25": {
+        "n": 36,
+        "hit1": 4,
+        "hit4": 7,
+        "mrr4": 0.1412,
+        "median_ms": 11.902,
+        "p95_ms": 24.712,
+        "negatives": 0,
+        "empty_negative": 0
+      },
+      "dense": {
+        "n": 36,
+        "hit1": 16,
+        "hit4": 23,
+        "mrr4": 0.5093,
+        "median_ms": 14.218,
+        "p95_ms": 20.767,
+        "negatives": 0,
+        "empty_negative": 0
+      },
+      "rrf": {
+        "n": 36,
+        "hit1": 9,
+        "hit4": 15,
+        "mrr4": 0.3194,
+        "median_ms": 27.023,
+        "p95_ms": 42.166,
+        "negatives": 0,
+        "empty_negative": 0
+      },
+      "alternate": {
+        "n": 36,
+        "hit1": 4,
+        "hit4": 18,
+        "mrr4": 0.2917,
+        "median_ms": 27.008,
+        "p95_ms": 42.141,
+        "negatives": 0,
+        "empty_negative": 0
+      },
+      "dense_first": {
+        "n": 36,
+        "hit1": 16,
+        "hit4": 26,
+        "mrr4": 0.5301,
+        "median_ms": 27.016,
+        "p95_ms": 42.151,
+        "negatives": 0,
+        "empty_negative": 0
+      }
+    }
+  },
+  "queries": [
+    {"paper": "1706.03762v7", "kind": "direct", "question": "Why choose sinusoidal instead of learned positional embeddings?", "target": "6-6", "top4": {"bm25": ["6-6", "9-3", "6-3", "5-9"], "dense": ["6-6", "6-5", "6-3", "9-3"], "rrf": ["6-6", "9-3", "6-3", "6-5"], "alternate": ["6-6", "9-3", "6-5", "6-3"], "dense_first": ["6-6", "6-5", "6-3", "9-3"]}, "ms": {"bm25": 15.246, "dense": 14.524, "rrf": 29.793, "alternate": 29.775, "dense_first": 29.785}},
+    {"paper": "1706.03762v7", "kind": "paraphrase", "question": "What advantage might the fixed way of representing word order offer on longer inputs?", "target": "6-6", "top4": {"bm25": ["6-3", "2-8", "7-1", "2-6"], "dense": ["7-1", "6-3", "6-6", "14-1"], "rrf": ["6-3", "7-1", "6-6", "9-4"], "alternate": ["6-3", "7-1", "2-8", "6-6"], "dense_first": ["7-1", "6-3", "6-6", "14-1"]}, "ms": {"bm25": 8.907, "dense": 14.4, "rrf": 23.342, "alternate": 23.312, "dense_first": 23.321}},
+    {"paper": "1706.03762v7", "kind": "direct", "question": "How large is the shared vocabulary for WMT English-German?", "target": "7-5", "top4": {"bm25": ["7-5", "10-7", "1-2", "8-4"], "dense": ["7-5", "8-4", "8-5", "10-7"], "rrf": ["7-5", "10-7", "8-4", "8-5"], "alternate": ["7-5", "10-7", "8-4", "1-2"], "dense_first": ["7-5", "8-4", "8-5", "10-7"]}, "ms": {"bm25": 8.924, "dense": 13.594, "rrf": 22.537, "alternate": 22.521, "dense_first": 22.53}},
+    {"paper": "1706.03762v7", "kind": "paraphrase", "question": "How many different tokens can the German translation system use across both languages?", "target": "7-5", "top4": {"bm25": ["5-8", "5-9", "6-3", "8-8"], "dense": ["7-5", "8-4", "8-8", "9-1"], "rrf": ["7-5", "8-8", "5-9", "10-7"], "alternate": ["5-8", "7-5", "5-9", "8-4"], "dense_first": ["7-5", "8-4", "8-8", "9-1"]}, "ms": {"bm25": 8.872, "dense": 13.692, "rrf": 22.584, "alternate": 22.567, "dense_first": 22.577}},
+    {"paper": "1706.03762v7", "kind": "direct", "question": "How long did each training step take for base and big models?", "target": "7-6", "top4": {"bm25": ["7-6", "8-4", "8-5", "7-8"], "dense": ["7-6", "8-6", "8-7", "7-4"], "rrf": ["7-6", "8-4", "8-6", "7-8"], "alternate": ["7-6", "8-4", "8-6", "8-5"], "dense_first": ["7-6", "8-6", "8-7", "7-4"]}, "ms": {"bm25": 8.152, "dense": 13.766, "rrf": 21.937, "alternate": 21.92, "dense_first": 21.93}},
+    {"paper": "1706.03762v7", "kind": "paraphrase", "question": "How much wall time does a single parameter update cost at each model size?", "target": "7-6", "top4": {"bm25": ["8-7", "9-6", "8-5", "5-8"], "dense": ["5-2", "7-6", "8-8", "8-6"], "rrf": ["8-7", "5-2", "8-6", "8-5"], "alternate": ["8-7", "5-2", "9-6", "7-6"], "dense_first": ["5-2", "7-6", "8-8", "8-7"]}, "ms": {"bm25": 8.519, "dense": 13.642, "rrf": 22.18, "alternate": 22.164, "dense_first": 22.174}},
+    {"paper": "1706.03762v7", "kind": "direct", "question": "How many checkpoints were averaged for the base and big models?", "target": "8-6", "top4": {"bm25": ["8-6", "7-6", "8-4", "9-1"], "dense": ["8-6", "7-6", "8-7", "8-8"], "rrf": ["8-6", "7-6", "8-4", "8-8"], "alternate": ["8-6", "7-6", "8-4", "8-7"], "dense_first": ["8-6", "7-6", "8-7", "8-8"]}, "ms": {"bm25": 8.464, "dense": 13.174, "rrf": 21.657, "alternate": 21.641, "dense_first": 21.651}},
+    {"paper": "1706.03762v7", "kind": "paraphrase", "question": "How many saved versions went into each final translator depending on its size?", "target": "8-6", "top4": {"bm25": ["6-6", "6-1", "5-1", "4-6"], "dense": ["8-8", "8-7", "9-6", "7-5"], "rrf": ["10-3", "9-6", "6-6", "9-3"], "alternate": ["6-6", "8-8", "6-1", "8-7"], "dense_first": ["8-8", "8-7", "9-6", "10-3"]}, "ms": {"bm25": 8.316, "dense": 13.705, "rrf": 22.039, "alternate": 22.023, "dense_first": 22.033}},
+    {"paper": "1706.03762v7", "kind": "negative", "question": "Zebrafish genome sequencing?", "target": "", "top4": {"bm25": ["2-9", "5-4", "10-5", "2-3"], "dense": ["6-6", "6-8", "10-3", "1-2"], "rrf": ["9-4", "6-8", "6-6", "2-9"], "alternate": ["2-9", "6-6", "5-4", "6-8"], "dense_first": ["6-6", "6-8", "10-3", "9-4"]}, "ms": {"bm25": 8.128, "dense": 12.782, "rrf": 20.93, "alternate": 20.912, "dense_first": 20.923}},
+    {"paper": "1706.03762v7", "kind": "S3-01", "question": "Which optimizer and which optimizer parameters were used to train the models?", "target": "7-7", "top4": {"bm25": ["7-7", "8-7", "8-5", "10-9"], "dense": ["7-7", "9-5", "8-6", "7-6"], "rrf": ["7-7", "9-5", "8-7", "10-9"], "alternate": ["7-7", "8-7", "9-5", "8-5"], "dense_first": ["7-7", "9-5", "8-6", "7-6"]}, "ms": {"bm25": 7.434, "dense": 13.58, "rrf": 21.035, "alternate": 21.017, "dense_first": 21.027}},
+    {"paper": "1706.03762v7", "kind": "S3-02", "question": "What F1 does the 4-layer Transformer reach on WSJ Section 23 in the semi-supervised setting?", "target": "10-2", "top4": {"bm25": ["10-2", "9-5", "10-1", "10-3"], "dense": ["9-5", "10-2", "10-3", "10-1"], "rrf": ["10-2", "9-5", "10-1", "10-3"], "alternate": ["10-2", "9-5", "10-1", "10-3"], "dense_first": ["9-5", "10-2", "10-3", "10-1"]}, "ms": {"bm25": 7.733, "dense": 16.168, "rrf": 23.924, "alternate": 23.905, "dense_first": 23.914}},
+    {"paper": "1706.03762v7", "kind": "S3-03", "question": "What value of label smoothing was used?", "target": "8-3", "top4": {"bm25": ["8-3", "8-8", "3-5", "4-5"], "dense": ["8-3", "10-3", "7-7", "7-8"], "rrf": ["8-3", "10-3", "4-2", "4-5"], "alternate": ["8-3", "8-8", "10-3", "3-5"], "dense_first": ["8-3", "10-3", "7-7", "7-8"]}, "ms": {"bm25": 7.587, "dense": 12.88, "rrf": 20.489, "alternate": 20.469, "dense_first": 20.48}},
+    {"paper": "1706.03762v7", "kind": "S3-04", "question": "What does page 99 say about training cost?", "target": "", "top4": {"bm25": [], "dense": [], "rrf": [], "alternate": [], "dense_first": []}, "ms": {"bm25": 7.79, "dense": 0.011, "rrf": 7.805, "alternate": 7.803, "dense_first": 7.803}},
+    {"paper": "1706.03762v7", "kind": "S3-05", "question": "What top-1 accuracy does the Transformer reach on ImageNet?", "target": "", "top4": {"bm25": ["2-4", "8-3", "3-1", "3-2"], "dense": ["10-7", "8-5", "10-5", "8-4"], "rrf": ["8-5", "2-4", "3-1", "3-2"], "alternate": ["2-4", "10-7", "8-3", "8-5"], "dense_first": ["10-7", "8-5", "10-5", "8-4"]}, "ms": {"bm25": 7.713, "dense": 13.361, "rrf": 21.093, "alternate": 21.077, "dense_first": 21.086}},
+    {"paper": "2002.08909v1", "kind": "direct", "question": "How does salient span masking identify named entities and dates?", "target": "5-10", "top4": {"bm25": ["5-10", "8-4", "5-11", "12-3"], "dense": ["5-10", "8-4", "5-11", "2-8"], "rrf": ["5-10", "8-4", "5-11", "12-3"], "alternate": ["5-10", "8-4", "5-11", "12-3"], "dense_first": ["5-10", "8-4", "5-11", "2-8"]}, "ms": {"bm25": 19.408, "dense": 13.372, "rrf": 32.798, "alternate": 32.783, "dense_first": 32.791}},
+    {"paper": "2002.08909v1", "kind": "paraphrase", "question": "What techniques find names and calendar expressions to hide from the learner?", "target": "5-10", "top4": {"bm25": ["7-3", "11-15", "4-10", "1-3"], "dense": ["5-10", "2-8", "2-9", "8-4"], "rrf": ["5-10", "7-3", "11-15", "2-8"], "alternate": ["7-3", "5-10", "11-15", "2-8"], "dense_first": ["5-10", "2-8", "2-9", "8-4"]}, "ms": {"bm25": 10.326, "dense": 13.487, "rrf": 23.829, "alternate": 23.815, "dense_first": 23.822}},
+    {"paper": "2002.08909v1", "kind": "direct", "question": "Why add a null document to the retrieved documents?", "target": "5-11", "top4": {"bm25": ["5-11", "11-19", "7-7", "3-5"], "dense": ["5-11", "11-19", "7-12", "2-3"], "rrf": ["5-11", "11-19", "7-12", "2-1"], "alternate": ["5-11", "11-19", "7-7", "7-12"], "dense_first": ["5-11", "11-19", "7-12", "2-3"]}, "ms": {"bm25": 11.871, "dense": 13.213, "rrf": 25.104, "alternate": 25.086, "dense_first": 25.095}},
+    {"paper": "2002.08909v1", "kind": "paraphrase", "question": "How does the system handle blanks that can be filled without looking anything up?", "target": "5-11", "top4": {"bm25": ["2-2", "5-12", "6-10", "11-18"], "dense": ["5-11", "6-7", "6-2", "11-18"], "rrf": ["11-18", "2-2", "6-12", "6-6"], "alternate": ["2-2", "5-11", "5-12", "6-7"], "dense_first": ["5-11", "6-7", "6-2", "11-18"]}, "ms": {"bm25": 9.61, "dense": 13.42, "rrf": 23.049, "alternate": 23.033, "dense_first": 23.043}},
+    {"paper": "2002.08909v1", "kind": "direct", "question": "How many BERT wordpieces per Wikipedia chunk and how many retrieval candidates?", "target": "6-12", "top4": {"bm25": ["6-12", "8-1", "3-9", "6-7"], "dense": ["6-12", "7-3", "7-7", "7-6"], "rrf": ["6-12", "3-9", "7-7", "6-7"], "alternate": ["6-12", "8-1", "7-3", "3-9"], "dense_first": ["6-12", "7-3", "7-7", "7-6"]}, "ms": {"bm25": 10.107, "dense": 13.437, "rrf": 23.563, "alternate": 23.547, "dense_first": 23.557}},
+    {"paper": "2002.08909v1", "kind": "paraphrase", "question": "What is the maximum length of an indexed encyclopedia entry and how many entries are there?", "target": "6-12", "top4": {"bm25": ["5-2", "6-7", "8-5", "4-13"], "dense": ["6-3", "7-7", "2-11", "9-4"], "rrf": ["8-5", "7-7", "6-7", "10-3"], "alternate": ["5-2", "6-3", "6-7", "7-7"], "dense_first": ["6-3", "7-7", "2-11", "8-5"]}, "ms": {"bm25": 10.016, "dense": 14.203, "rrf": 24.239, "alternate": 24.222, "dense_first": 24.232}},
+    {"paper": "2002.08909v1", "kind": "direct", "question": "How many training steps between MIPS index refreshes in the normal setup?", "target": "8-5", "top4": {"bm25": ["8-5", "4-12", "4-13", "5-3"], "dense": ["8-5", "4-12", "4-13", "7-7"], "rrf": ["8-5", "4-12", "4-13", "5-3"], "alternate": ["8-5", "4-12", "4-13", "5-3"], "dense_first": ["8-5", "4-12", "4-13", "7-7"]}, "ms": {"bm25": 9.981, "dense": 13.879, "rrf": 23.879, "alternate": 23.863, "dense_first": 23.873}},
+    {"paper": "2002.08909v1", "kind": "paraphrase", "question": "How often is the search database rebuilt as the encoder learns? Give the usual interval in updates.", "target": "8-5", "top4": {"bm25": ["4-11", "5-12", "2-3", "8-3"], "dense": ["8-5", "4-11", "4-12", "5-2"], "rrf": ["4-11", "2-3", "8-3", "11-18"], "alternate": ["4-11", "8-5", "5-12", "2-3"], "dense_first": ["8-5", "4-11", "4-12", "5-2"]}, "ms": {"bm25": 10.011, "dense": 14.212, "rrf": 24.243, "alternate": 24.226, "dense_first": 24.236}},
+    {"paper": "2002.08909v1", "kind": "negative", "question": "Glacier meltwater salinity?", "target": "", "top4": {"bm25": [], "dense": ["5-6", "11-5", "4-4", "11-13"], "rrf": ["5-6", "11-5", "4-4", "11-13"], "alternate": ["5-6", "11-5", "4-4", "11-13"], "dense_first": ["5-6", "11-5", "4-4", "11-13"]}, "ms": {"bm25": 9.893, "dense": 13.035, "rrf": 22.941, "alternate": 22.931, "dense_first": 22.936}},
+    {"paper": "2004.04906v3", "kind": "direct", "question": "How many words per Wikipedia passage and how many passages in total?", "target": "4-5", "top4": {"bm25": ["4-5", "7-3", "4-8", "2-5"], "dense": ["4-5", "4-3", "4-4", "2-7"], "rrf": ["4-5", "7-12", "2-5", "13-6"], "alternate": ["4-5", "7-3", "4-3", "4-8"], "dense_first": ["4-5", "4-3", "4-4", "2-7"]}, "ms": {"bm25": 20.635, "dense": 13.665, "rrf": 34.319, "alternate": 34.303, "dense_first": 34.312}},
+    {"paper": "2004.04906v3", "kind": "paraphrase", "question": "How long is each unit of text in the search collection and how many units did that produce?", "target": "4-5", "top4": {"bm25": ["2-5", "3-2", "4-8", "9-3"], "dense": ["4-5", "2-5", "7-7", "2-11"], "rrf": ["2-5", "4-5", "7-7", "2-9"], "alternate": ["2-5", "4-5", "3-2", "4-8"], "dense_first": ["4-5", "2-5", "7-7", "2-11"]}, "ms": {"bm25": 11.908, "dense": 14.601, "rrf": 26.526, "alternate": 26.511, "dense_first": 26.52}},
+    {"paper": "2004.04906v3", "kind": "direct", "question": "What batch size and how many additional BM25 negatives per question were used in the main DPR experiments?", "target": "5-2", "top4": {"bm25": ["5-2", "6-4", "7-13", "7-3"], "dense": ["5-2", "8-2", "7-13", "6-4"], "rrf": ["5-2", "6-4", "7-13", "7-3"], "alternate": ["5-2", "6-4", "8-2", "7-13"], "dense_first": ["5-2", "8-2", "7-13", "6-4"]}, "ms": {"bm25": 12.797, "dense": 14.853, "rrf": 27.669, "alternate": 27.652, "dense_first": 27.663}},
+    {"paper": "2004.04906v3", "kind": "paraphrase", "question": "How many examples are processed together and how many extra distractors come from keyword search for each?", "target": "5-2", "top4": {"bm25": ["12-4", "6-1", "6-3", "7-1"], "dense": ["4-5", "6-6", "3-7", "6-5"], "rrf": ["7-1", "7-7", "6-1", "12-1"], "alternate": ["12-4", "4-5", "6-1", "6-6"], "dense_first": ["4-5", "6-6", "3-7", "7-1"]}, "ms": {"bm25": 11.896, "dense": 14.542, "rrf": 26.456, "alternate": 26.44, "dense_first": 26.45}},
+    {"paper": "2004.04906v3", "kind": "direct", "question": "How did L2 distance perform relative to dot product and cosine similarity?", "target": "6-7", "top4": {"bm25": ["6-7", "3-2", "12-2", "3-5"], "dense": ["6-7", "3-2", "12-2", "3-5"], "rrf": ["6-7", "3-2", "12-2", "3-5"], "alternate": ["6-7", "3-2", "12-2", "3-5"], "dense_first": ["6-7", "3-2", "12-2", "3-5"]}, "ms": {"bm25": 11.847, "dense": 13.867, "rrf": 25.731, "alternate": 25.716, "dense_first": 25.727}},
+    {"paper": "2004.04906v3", "kind": "paraphrase", "question": "Which of the three ways to measure vector closeness worked least well?", "target": "6-7", "top4": {"bm25": ["9-7", "3-2", "8-9", "7-8"], "dense": ["6-7", "3-2", "3-5", "3-1"], "rrf": ["3-2", "3-1", "9-3", "8-9"], "alternate": ["9-7", "6-7", "3-2", "8-9"], "dense_first": ["6-7", "3-2", "3-5", "3-1"]}, "ms": {"bm25": 11.659, "dense": 13.408, "rrf": 25.084, "alternate": 25.069, "dense_first": 25.08}},
+    {"paper": "2004.04906v3", "kind": "direct", "question": "How long did building the FAISS index take compared to Lucene?", "target": "7-4", "top4": {"bm25": ["7-4", "7-3", "2-10", "7-7"], "dense": ["7-4", "7-7", "7-3", "3-4"], "rrf": ["7-4", "7-3", "7-7", "3-4"], "alternate": ["7-4", "7-3", "7-7", "2-10"], "dense_first": ["7-4", "7-7", "7-3", "3-4"]}, "ms": {"bm25": 11.473, "dense": 13.8, "rrf": 25.291, "alternate": 25.276, "dense_first": 25.286}},
+    {"paper": "2004.04906v3", "kind": "paraphrase", "question": "What is the time cost of constructing the dense versus inverted search structures?", "target": "7-4", "top4": {"bm25": ["7-7", "7-4", "3-4", "1-6"], "dense": ["7-4", "7-7", "7-3", "3-4"], "rrf": ["7-7", "7-4", "3-4", "2-9"], "alternate": ["7-7", "7-4", "3-4", "7-3"], "dense_first": ["7-4", "7-7", "7-3", "3-4"]}, "ms": {"bm25": 11.554, "dense": 13.788, "rrf": 25.361, "alternate": 25.346, "dense_first": 25.356}},
+    {"paper": "2004.04906v3", "kind": "negative", "question": "Which sunscreen SPF was tested?", "target": "", "top4": {"bm25": ["6-8", "6-2", "6-7", "4-6"], "dense": ["7-10", "7-11", "3-8", "2-6"], "rrf": ["6-2", "4-9", "4-7", "6-8"], "alternate": ["6-8", "7-10", "6-2", "7-11"], "dense_first": ["7-10", "7-11", "3-8", "6-2"]}, "ms": {"bm25": 11.121, "dense": 12.991, "rrf": 24.126, "alternate": 24.114, "dense_first": 24.121}},
+    {"paper": "2005.11401v4", "kind": "direct", "question": "Why keep the document encoder fixed during training and what is fine-tuned?", "target": "4-1", "top4": {"bm25": ["4-1", "3-12", "2-3", "18-6"], "dense": ["4-1", "3-12", "3-14", "3-2"], "rrf": ["4-1", "3-12", "3-14", "2-3"], "alternate": ["4-1", "3-12", "2-3", "3-14"], "dense_first": ["4-1", "3-12", "3-14", "3-2"]}, "ms": {"bm25": 24.973, "dense": 14.287, "rrf": 39.283, "alternate": 39.263, "dense_first": 39.273}},
+    {"paper": "2005.11401v4", "kind": "paraphrase", "question": "Which parts learn and what expense is avoided by freezing the passage side?", "target": "4-1", "top4": {"bm25": ["7-7", "7-4", "7-2", "5-1"], "dense": ["5-1", "7-4", "7-9", "3-1"], "rrf": ["7-4", "5-1", "7-7", "3-1"], "alternate": ["7-7", "5-1", "7-4", "7-2"], "dense_first": ["5-1", "7-4", "7-9", "3-1"]}, "ms": {"bm25": 17.301, "dense": 14.223, "rrf": 31.545, "alternate": 31.527, "dense_first": 31.538}},
+    {"paper": "2005.11401v4", "kind": "direct", "question": "Which Wikipedia dump and chunk size were used for the non-parametric knowledge source?", "target": "4-4", "top4": {"bm25": ["4-4", "7-9", "6-6", "1-2"], "dense": ["4-4", "5-2", "1-2", "7-9"], "rrf": ["4-4", "7-9", "1-2", "5-2"], "alternate": ["4-4", "7-9", "5-2", "6-6"], "dense_first": ["4-4", "5-2", "1-2", "7-9"]}, "ms": {"bm25": 15.821, "dense": 14.243, "rrf": 30.085, "alternate": 30.067, "dense_first": 30.078}},
+    {"paper": "2005.11401v4", "kind": "paraphrase", "question": "How old is the encyclopedia snapshot and how many words go into each piece of external memory?", "target": "4-4", "top4": {"bm25": ["9-3", "1-4", "6-5", "7-8"], "dense": ["4-4", "5-2", "10-8", "19-3"], "rrf": ["9-3", "4-4", "2-2", "19-3"], "alternate": ["9-3", "4-4", "1-4", "5-2"], "dense_first": ["4-4", "5-2", "10-8", "9-3"]}, "ms": {"bm25": 14.973, "dense": 14.08, "rrf": 29.074, "alternate": 29.056, "dense_first": 29.067}},
+    {"paper": "2005.11401v4", "kind": "direct", "question": "How many documents are retrieved at test time for RAG-Sequence and RAG-Token on open-domain QA?", "target": "17-2", "top4": {"bm25": ["8-3", "17-2", "4-2", "4-5"], "dense": ["8-3", "17-2", "5-7", "1-3"], "rrf": ["8-3", "17-2", "4-5", "1-3"], "alternate": ["8-3", "17-2", "4-2", "5-7"], "dense_first": ["8-3", "17-2", "5-7", "1-3"]}, "ms": {"bm25": 14.302, "dense": 15.937, "rrf": 30.257, "alternate": 30.241, "dense_first": 30.251}},
+    {"paper": "2005.11401v4", "kind": "paraphrase", "question": "For answering questions how many sources does each of the two variants consult at evaluation time?", "target": "17-2", "top4": {"bm25": ["5-4", "18-1", "6-3", "5-3"], "dense": ["5-4", "13-10", "10-6", "19-1"], "rrf": ["5-4", "13-10", "18-1", "5-3"], "alternate": ["5-4", "18-1", "13-10", "6-3"], "dense_first": ["5-4", "13-10", "10-6", "19-1"]}, "ms": {"bm25": 13.986, "dense": 13.96, "rrf": 27.964, "alternate": 27.949, "dense_first": 27.958}},
+    {"paper": "2005.11401v4", "kind": "direct", "question": "How was screen position bias avoided in human evaluation?", "target": "17-4", "top4": {"bm25": ["17-4", "17-3", "5-4", "6-4"], "dense": ["17-4", "17-3", "12-3", "10-1"], "rrf": ["17-4", "17-3", "5-4", "19-1"], "alternate": ["17-4", "17-3", "5-4", "12-3"], "dense_first": ["17-4", "17-3", "12-3", "10-1"]}, "ms": {"bm25": 13.574, "dense": 13.471, "rrf": 27.064, "alternate": 27.047, "dense_first": 27.057}},
+    {"paper": "2005.11401v4", "kind": "paraphrase", "question": "What prevented judges from favoring a system just because its output appeared first?", "target": "17-4", "top4": {"bm25": ["4-3", "17-3", "6-5", "18-4"], "dense": ["17-4", "3-1", "13-14", "6-5"], "rrf": ["6-5", "17-3", "5-3", "18-2"], "alternate": ["4-3", "17-4", "17-3", "3-1"], "dense_first": ["17-4", "3-1", "13-14", "6-5"]}, "ms": {"bm25": 13.89, "dense": 13.717, "rrf": 27.628, "alternate": 27.61, "dense_first": 27.621}},
+    {"paper": "2005.11401v4", "kind": "negative", "question": "How many pediatric patients participated in the trial?", "target": "", "top4": {"bm25": ["18-1", "6-3", "4-3", "5-5"], "dense": ["19-1", "12-10", "15-1", "14-13"], "rrf": ["18-1", "19-1", "6-3", "12-10"], "alternate": ["18-1", "19-1", "6-3", "12-10"], "dense_first": ["19-1", "12-10", "15-1", "18-1"]}, "ms": {"bm25": 13.137, "dense": 13.029, "rrf": 26.18, "alternate": 26.168, "dense_first": 26.175}},
+    {"paper": "2210.03629v3", "kind": "direct", "question": "What does lookup[string] return in the Wikipedia API?", "target": "4-6", "top4": {"bm25": ["4-6", "4-4", "1-3", "6-2"], "dense": ["4-6", "22-8", "22-17", "31-2"], "rrf": ["4-6", "4-4", "4-5", "20-5"], "alternate": ["4-6", "4-4", "22-8", "1-3"], "dense_first": ["4-6", "22-8", "22-17", "31-2"]}, "ms": {"bm25": 35.588, "dense": 15.362, "rrf": 50.979, "alternate": 50.955, "dense_first": 50.966}},
+    {"paper": "2210.03629v3", "kind": "paraphrase", "question": "Which action works like finding the next occurrence of a phrase in a browser?", "target": "4-6", "top4": {"bm25": ["4-1", "18-7", "4-6", "4-4"], "dense": ["22-8", "22-17", "31-2", "31-8"], "rrf": ["4-6", "16-6", "17-11", "18-8"], "alternate": ["4-1", "22-8", "18-7", "22-17"], "dense_first": ["22-8", "22-17", "31-2", "4-6"]}, "ms": {"bm25": 24.712, "dense": 14.959, "rrf": 39.692, "alternate": 39.676, "dense_first": 39.684}},
+    {"paper": "2210.03629v3", "kind": "direct", "question": "How many locations and expert steps can an ALFWorld task exceed?", "target": "7-3", "top4": {"bm25": ["7-3", "7-4", "8-5", "15-5"], "dense": ["7-3", "27-2", "7-2", "23-1"], "rrf": ["7-3", "7-2", "7-4", "27-2"], "alternate": ["7-3", "7-4", "27-2", "8-5"], "dense_first": ["7-3", "27-2", "7-2", "23-1"]}, "ms": {"bm25": 21.558, "dense": 14.321, "rrf": 35.898, "alternate": 35.882, "dense_first": 35.892}},
+    {"paper": "2210.03629v3", "kind": "paraphrase", "question": "In the simulated home how many places might there be and how many moves might even a skilled player need?", "target": "7-3", "top4": {"bm25": ["29-4", "27-3", "1-5", "27-2"], "dense": ["23-2", "28-1", "24-2", "25-2"], "rrf": ["7-3", "27-3", "25-2", "27-2"], "alternate": ["29-4", "23-2", "27-3", "28-1"], "dense_first": ["23-2", "28-1", "24-2", "7-3"]}, "ms": {"bm25": 20.439, "dense": 14.986, "rrf": 35.446, "alternate": 35.428, "dense_first": 35.439}},
+    {"paper": "2210.03629v3", "kind": "direct", "question": "How many real-world products and human instructions does WebShop contain?", "target": "7-5", "top4": {"bm25": ["7-5", "8-3", "7-6", "10-4"], "dense": ["7-5", "22-1", "31-1", "8-3"], "rrf": ["7-5", "8-3", "4-6", "22-1"], "alternate": ["7-5", "8-3", "22-1", "7-6"], "dense_first": ["7-5", "22-1", "31-1", "8-3"]}, "ms": {"bm25": 20.628, "dense": 14.171, "rrf": 34.818, "alternate": 34.802, "dense_first": 34.811}},
+    {"paper": "2210.03629v3", "kind": "paraphrase", "question": "How large is the online store's catalog and how many customer requests does it have?", "target": "7-5", "top4": {"bm25": ["10-2", "9-6", "1-6", "10-4"], "dense": ["32-5", "29-5", "19-3", "30-3"], "rrf": ["7-5", "10-2", "32-5", "9-6"], "alternate": ["10-2", "32-5", "9-6", "29-5"], "dense_first": ["32-5", "29-5", "19-3", "7-5"]}, "ms": {"bm25": 19.562, "dense": 14.355, "rrf": 33.937, "alternate": 33.92, "dense_first": 33.929}},
+    {"paper": "2210.03629v3", "kind": "direct", "question": "What batch size and how many finetuning steps for ReAct on PaLM-8B on HotpotQA?", "target": "15-4", "top4": {"bm25": ["15-4", "7-1", "6-10", "5-4"], "dense": ["15-4", "6-10", "5-5", "7-1"], "rrf": ["15-4", "6-10", "7-1", "5-4"], "alternate": ["15-4", "7-1", "6-10", "5-5"], "dense_first": ["15-4", "6-10", "5-5", "7-1"]}, "ms": {"bm25": 19.684, "dense": 22.138, "rrf": 41.839, "alternate": 41.824, "dense_first": 41.834}},
+    {"paper": "2210.03629v3", "kind": "paraphrase", "question": "When adapting the eight billion parameter model for multi-hop questions with actions how many examples per update and how many updates?", "target": "15-4", "top4": {"bm25": ["9-6", "4-4", "4-5", "32-2"], "dense": ["6-8", "6-10", "9-6", "15-4"], "rrf": ["9-6", "6-8", "7-6", "4-4"], "alternate": ["9-6", "6-8", "4-4", "6-10"], "dense_first": ["6-8", "6-10", "9-6", "15-4"]}, "ms": {"bm25": 19.56, "dense": 22.578, "rrf": 42.166, "alternate": 42.141, "dense_first": 42.151}},
+    {"paper": "2210.03629v3", "kind": "negative", "question": "Which optimizer trained the lunar rover on Mars?", "target": "", "top4": {"bm25": ["15-4", "7-7", "7-4", "10-1"], "dense": ["12-10", "22-8", "22-17", "31-2"], "rrf": ["7-7", "15-4", "12-10", "22-8"], "alternate": ["15-4", "12-10", "7-7", "22-8"], "dense_first": ["12-10", "22-8", "22-17", "7-7"]}, "ms": {"bm25": 19.649, "dense": 18.782, "rrf": 38.449, "alternate": 38.434, "dense_first": 38.442}},
+    {"paper": "2210.03629v3", "kind": "S3-dev-01", "question": "How are the few-shot prompts chosen for HotpotQA?", "target": "4-7", "top4": {"bm25": ["4-7", "7-1", "3-3", "3-6"], "dense": ["4-7", "17-1", "18-1", "19-1"], "rrf": ["4-7", "7-1", "2-2", "6-9"], "alternate": ["4-7", "7-1", "17-1", "3-3"], "dense_first": ["4-7", "17-1", "18-1", "19-1"]}, "ms": {"bm25": 20.006, "dense": 19.265, "rrf": 39.298, "alternate": 39.273, "dense_first": 39.282}},
+    {"paper": "2210.03629v3", "kind": "S3-dev-02", "question": "How many kilowatt-hours of energy did the ReAct experiments consume?", "target": "", "top4": {"bm25": ["8-5", "10-3", "22-6", "22-15"], "dense": ["4-4", "9-6", "8-2", "1-3"], "rrf": ["8-5", "9-6", "15-4", "8-2"], "alternate": ["8-5", "4-4", "10-3", "9-6"], "dense_first": ["4-4", "9-6", "8-2", "8-5"]}, "ms": {"bm25": 19.759, "dense": 17.662, "rrf": 37.437, "alternate": 37.423, "dense_first": 37.433}},
+    {"paper": "2302.04761v1", "kind": "direct", "question": "Which arithmetic operations does the calculator support and how are results rounded?", "target": "4-7", "top4": {"bm25": ["4-7", "15-3", "15-4", "1-2"], "dense": ["4-7", "15-3", "15-12", "16-2"], "rrf": ["4-7", "15-3", "15-12", "15-4"], "alternate": ["4-7", "15-3", "15-4", "15-12"], "dense_first": ["4-7", "15-3", "15-12", "16-2"]}, "ms": {"bm25": 24.302, "dense": 13.961, "rrf": 38.283, "alternate": 38.266, "dense_first": 38.275}},
+    {"paper": "2302.04761v1", "kind": "paraphrase", "question": "What math can the numerical tool do and how precise are the answers it gives back?", "target": "4-7", "top4": {"bm25": ["17-4", "4-6", "6-7", "4-4"], "dense": ["4-7", "17-4", "15-3", "4-4"], "rrf": ["17-4", "4-4", "6-4", "4-8"], "alternate": ["17-4", "4-7", "4-6", "6-7"], "dense_first": ["4-7", "17-4", "15-3", "4-4"]}, "ms": {"bm25": 15.538, "dense": 15.178, "rrf": 30.737, "alternate": 30.719, "dense_first": 30.728}},
+    {"paper": "2302.04761v1", "kind": "direct", "question": "What input and output does the calendar API have?", "target": "4-10", "top4": {"bm25": ["17-1", "16-13", "16-14", "4-10"], "dense": ["16-13", "17-1", "4-10", "10-2"], "rrf": ["17-1", "16-13", "4-10", "16-14"], "alternate": ["17-1", "16-13", "16-14", "4-10"], "dense_first": ["16-13", "17-1", "4-10", "10-2"]}, "ms": {"bm25": 14.608, "dense": 13.542, "rrf": 28.169, "alternate": 28.153, "dense_first": 28.162}},
+    {"paper": "2302.04761v1", "kind": "paraphrase", "question": "How does the model find out what day it is and what must it send?", "target": "4-10", "top4": {"bm25": ["2-4", "17-6", "17-1", "5-4"], "dense": ["4-10", "17-1", "15-6", "7-10"], "rrf": ["17-1", "15-6", "7-10", "17-6"], "alternate": ["2-4", "4-10", "17-6", "17-1"], "dense_first": ["4-10", "17-1", "15-6", "7-10"]}, "ms": {"bm25": 14.619, "dense": 14.367, "rrf": 29.005, "alternate": 28.988, "dense_first": 28.998}},
+    {"paper": "2302.04761v1", "kind": "direct", "question": "What learning rate and linear warmup fraction are used for model finetuning?", "target": "5-6", "top4": {"bm25": ["5-6", "10-9", "2-6", "2-12"], "dense": ["5-6", "17-2", "4-2", "3-9"], "rrf": ["5-6", "4-2", "2-12", "9-7"], "alternate": ["5-6", "10-9", "17-2", "2-6"], "dense_first": ["5-6", "17-2", "4-2", "3-9"]}, "ms": {"bm25": 14.591, "dense": 13.771, "rrf": 28.379, "alternate": 28.365, "dense_first": 28.374}},
+    {"paper": "2302.04761v1", "kind": "paraphrase", "question": "How fast are weights updated when adapting the model and for what portion of the run does that rate ramp up?", "target": "5-6", "top4": {"bm25": ["5-6", "10-4", "3-6", "13-14"], "dense": ["5-6", "5-5", "6-1", "17-2"], "rrf": ["5-6", "3-6", "5-4", "3-5"], "alternate": ["5-6", "10-4", "5-5", "3-6"], "dense_first": ["5-6", "5-5", "6-1", "17-2"]}, "ms": {"bm25": 14.398, "dense": 15.12, "rrf": 29.538, "alternate": 29.521, "dense_first": 29.531}},
+    {"paper": "2302.04761v1", "kind": "direct", "question": "Which GPUs and numeric precision were used for training with DeepSpeed?", "target": "17-2", "top4": {"bm25": ["4-7", "8-6", "2-7", "10-4"], "dense": ["17-2", "5-6", "7-6", "6-5"], "rrf": ["8-6", "17-2", "5-6", "4-7"], "alternate": ["4-7", "17-2", "8-6", "5-6"], "dense_first": ["17-2", "5-6", "7-6", "8-6"]}, "ms": {"bm25": 14.022, "dense": 13.741, "rrf": 27.783, "alternate": 27.766, "dense_first": 27.777}},
+    {"paper": "2302.04761v1", "kind": "paraphrase", "question": "What accelerator hardware and floating point format were used to teach the model?", "target": "17-2", "top4": {"bm25": ["10-9", "1-1", "2-7", "6-3"], "dense": ["17-2", "5-6", "5-5", "12-3"], "rrf": ["2-7", "4-12", "2-12", "10-9"], "alternate": ["10-9", "17-2", "1-1", "5-6"], "dense_first": ["17-2", "5-6", "5-5", "2-7"]}, "ms": {"bm25": 14.193, "dense": 13.842, "rrf": 28.055, "alternate": 28.038, "dense_first": 28.05}},
+    {"paper": "2302.04761v1", "kind": "negative", "question": "What is the model's accuracy on ImageNet?", "target": "", "top4": {"bm25": ["2-7", "9-1", "5-6", "4-11"], "dense": ["8-3", "17-2", "7-4", "5-9"], "rrf": ["5-6", "5-9", "8-5", "8-4"], "alternate": ["2-7", "8-3", "9-1", "17-2"], "dense_first": ["8-3", "17-2", "7-4", "5-6"]}, "ms": {"bm25": 14.116, "dense": 13.618, "rrf": 27.752, "alternate": 27.736, "dense_first": 27.746}},
+    {"paper": "2303.17651v2", "kind": "direct", "question": "How is the history of previous feedback and outputs retained across iterations?", "target": "4-5", "top4": {"bm25": ["4-5", "2-1", "4-12", "4-11"], "dense": ["4-5", "4-3", "32-5", "2-1"], "rrf": ["4-5", "2-1", "4-11", "32-5"], "alternate": ["4-5", "2-1", "4-3", "4-12"], "dense_first": ["4-5", "4-3", "32-5", "2-1"]}, "ms": {"bm25": 36.786, "dense": 14.957, "rrf": 51.766, "alternate": 51.747, "dense_first": 51.755}},
+    {"paper": "2303.17651v2", "kind": "paraphrase", "question": "How can the model remember earlier drafts and critiques to avoid making the same mistake twice?", "target": "4-5", "top4": {"bm25": ["4-5", "2-3", "36-4", "29-9"], "dense": ["4-5", "29-9", "2-3", "3-7"], "rrf": ["4-5", "2-3", "29-9", "9-3"], "alternate": ["4-5", "2-3", "29-9", "36-4"], "dense_first": ["4-5", "29-9", "2-3", "3-7"]}, "ms": {"bm25": 26.234, "dense": 15.298, "rrf": 41.553, "alternate": 41.535, "dense_first": 41.545}},
+    {"paper": "2303.17651v2", "kind": "direct", "question": "What is the maximum number of REFINE iterations in the evaluation?", "target": "4-11", "top4": {"bm25": ["4-11", "35-4", "30-4", "6-9"], "dense": ["4-11", "35-4", "6-9", "6-10"], "rrf": ["4-11", "35-4", "6-9", "6-10"], "alternate": ["4-11", "35-4", "30-4", "6-9"], "dense_first": ["4-11", "35-4", "6-9", "6-10"]}, "ms": {"bm25": 23.95, "dense": 14.076, "rrf": 38.043, "alternate": 38.028, "dense_first": 38.038}},
+    {"paper": "2303.17651v2", "kind": "paraphrase", "question": "When is the revision loop forced to stop even if quality is still low?", "target": "4-11", "top4": {"bm25": ["6-6", "3-3", "4-1", "4-4"], "dense": ["4-4", "6-10", "4-11", "3-3"], "rrf": ["4-4", "3-3", "4-11", "6-6"], "alternate": ["6-6", "4-4", "3-3", "6-10"], "dense_first": ["4-4", "6-10", "4-11", "3-3"]}, "ms": {"bm25": 22.485, "dense": 14.67, "rrf": 37.172, "alternate": 37.157, "dense_first": 37.166}},
+    {"paper": "2303.17651v2", "kind": "direct", "question": "How many ChatGPT samples without feedback were compared in the one versus k evaluation?", "target": "7-5", "top4": {"bm25": ["7-5", "4-12", "6-6", "20-3"], "dense": ["7-5", "6-5", "4-11", "17-2"], "rrf": ["7-5", "4-11", "20-3", "19-2"], "alternate": ["7-5", "4-12", "6-5", "6-6"], "dense_first": ["7-5", "6-5", "4-11", "17-2"]}, "ms": {"bm25": 22.786, "dense": 14.026, "rrf": 36.83, "alternate": 36.815, "dense_first": 36.823}},
+    {"paper": "2303.17651v2", "kind": "paraphrase", "question": "How many independent first attempts had to be beaten by a single revised answer?", "target": "7-5", "top4": {"bm25": ["5-7", "17-2", "50-1", "17-3"], "dense": ["5-5", "31-2", "23-5", "50-8"], "rrf": ["50-1", "5-7", "5-5", "17-2"], "alternate": ["5-7", "5-5", "17-2", "31-2"], "dense_first": ["5-5", "31-2", "23-5", "50-1"]}, "ms": {"bm25": 21.214, "dense": 13.942, "rrf": 35.175, "alternate": 35.159, "dense_first": 35.168}},
+    {"paper": "2303.17651v2", "kind": "direct", "question": "How many success and failure cases were manually analyzed in the qualitative analysis?", "target": "8-2", "top4": {"bm25": ["8-2", "6-4", "8-3", "8-4"], "dense": ["8-2", "8-3", "5-5", "8-4"], "rrf": ["8-2", "8-3", "8-4", "6-4"], "alternate": ["8-2", "6-4", "8-3", "5-5"], "dense_first": ["8-2", "8-3", "5-5", "8-4"]}, "ms": {"bm25": 21.162, "dense": 14.548, "rrf": 35.732, "alternate": 35.713, "dense_first": 35.723}},
+    {"paper": "2303.17651v2", "kind": "paraphrase", "question": "How large was the hand-checked sample and how was it split between good and bad outcomes?", "target": "8-2", "top4": {"bm25": ["23-9", "50-6", "51-3", "50-5"], "dense": ["5-5", "23-8", "8-2", "33-3"], "rrf": ["23-8", "36-1", "23-4", "23-9"], "alternate": ["23-9", "5-5", "50-6", "23-8"], "dense_first": ["5-5", "23-8", "8-2", "33-3"]}, "ms": {"bm25": 21.41, "dense": 20.767, "rrf": 42.194, "alternate": 42.179, "dense_first": 42.188}},
+    {"paper": "2303.17651v2", "kind": "negative", "question": "Which fish species inhabit the Baltic Sea?", "target": "", "top4": {"bm25": ["44-1"], "dense": ["40-2", "36-10", "31-6", "21-11"], "rrf": ["44-1", "40-2", "36-10", "31-6"], "alternate": ["44-1", "40-2", "36-10", "31-6"], "dense_first": ["40-2", "36-10", "31-6", "44-1"]}, "ms": {"bm25": 21.522, "dense": 13.395, "rrf": 34.93, "alternate": 34.92, "dense_first": 34.924}},
+    {"paper": "2305.10601v2", "kind": "direct", "question": "What was the default GPT-4 sampling temperature for the experiments?", "target": "5-2", "top4": {"bm25": ["5-2", "4-11", "13-2", "9-6"], "dense": ["5-2", "4-11", "6-5", "13-2"], "rrf": ["5-2", "4-11", "13-2", "6-5"], "alternate": ["5-2", "4-11", "13-2", "6-5"], "dense_first": ["5-2", "4-11", "6-5", "13-2"]}, "ms": {"bm25": 8.09, "dense": 13.28, "rrf": 21.385, "alternate": 21.373, "dense_first": 21.38}},
+    {"paper": "2305.10601v2", "kind": "paraphrase", "question": "Which setting controlled the randomness of generated responses and what was its usual value?", "target": "5-2", "top4": {"bm25": ["5-4", "4-2", "8-6", "9-5"], "dense": ["6-6", "6-5", "6-7", "3-9"], "rrf": ["6-6", "5-4", "14-4", "6-7"], "alternate": ["5-4", "6-6", "4-2", "6-5"], "dense_first": ["6-6", "6-5", "6-7", "3-9"]}, "ms": {"bm25": 8.26, "dense": 12.896, "rrf": 21.173, "alternate": 21.158, "dense_first": 21.167}},
+    {"paper": "2305.10601v2", "kind": "direct", "question": "Which 4nums.com game indices were used for testing Game of 24?", "target": "5-5", "top4": {"bm25": ["5-5", "1-3", "7-4", "5-3"], "dense": ["5-5", "5-3", "6-1", "5-1"], "rrf": ["5-5", "5-3", "1-3", "5-8"], "alternate": ["5-5", "1-3", "5-3", "7-4"], "dense_first": ["5-5", "5-3", "6-1", "5-1"]}, "ms": {"bm25": 8.105, "dense": 13.383, "rrf": 21.502, "alternate": 21.491, "dense_first": 21.498}},
+    {"paper": "2305.10601v2", "kind": "paraphrase", "question": "Which slice of the arithmetic puzzles sorted by difficulty formed the test set?", "target": "5-5", "top4": {"bm25": ["5-5", "4-8", "5-3", "8-7"], "dense": ["5-5", "5-3", "7-4", "3-10"], "rrf": ["5-5", "5-3", "7-4", "4-9"], "alternate": ["5-5", "4-8", "5-3", "7-4"], "dense_first": ["5-5", "5-3", "7-4", "3-10"]}, "ms": {"bm25": 7.8, "dense": 12.84, "rrf": 20.657, "alternate": 20.642, "dense_first": 20.648}},
+    {"paper": "2305.10601v2", "kind": "direct", "question": "How many passage pairs did humans prefer ToT over CoT for in creative writing?", "target": "6-8", "top4": {"bm25": ["6-8", "6-5", "7-1", "14-6"], "dense": ["6-8", "7-1", "14-7", "14-3"], "rrf": ["6-8", "7-1", "6-5", "14-3"], "alternate": ["6-8", "6-5", "7-1", "14-7"], "dense_first": ["6-8", "7-1", "14-7", "14-3"]}, "ms": {"bm25": 9.256, "dense": 27.575, "rrf": 36.867, "alternate": 36.835, "dense_first": 36.855}},
+    {"paper": "2305.10601v2", "kind": "paraphrase", "question": "How often did readers favor the branching approach over the linear reasoning baseline for prose?", "target": "6-8", "top4": {"bm25": ["3-5", "5-7", "3-6", "1-2"], "dense": ["9-3", "1-3", "3-9", "5-2"], "rrf": ["7-5", "6-6", "1-2", "9-1"], "alternate": ["3-5", "9-3", "5-7", "1-3"], "dense_first": ["9-3", "1-3", "3-9", "7-5"]}, "ms": {"bm25": 12.734, "dense": 14.186, "rrf": 26.937, "alternate": 26.922, "dense_first": 26.931}},
+    {"paper": "2305.10601v2", "kind": "direct", "question": "Why use spaced indices for the GooBix mini crossword games and how many were tested?", "target": "7-4", "top4": {"bm25": ["7-4", "7-3", "3-9", "5-5"], "dense": ["7-4", "7-3", "5-5", "3-9"], "rrf": ["7-4", "7-3", "3-9", "5-5"], "alternate": ["7-4", "7-3", "3-9", "5-5"], "dense_first": ["7-4", "7-3", "5-5", "3-9"]}, "ms": {"bm25": 8.083, "dense": 13.293, "rrf": 21.393, "alternate": 21.379, "dense_first": 21.386}},
+    {"paper": "2305.10601v2", "kind": "paraphrase", "question": "Why skip neighboring word puzzles when choosing the evaluation set and how big was that set?", "target": "7-4", "top4": {"bm25": ["3-7", "4-9", "4-8", "5-9"], "dense": ["8-4", "4-2", "3-11", "8-1"], "rrf": ["3-11", "5-9", "8-1", "8-4"], "alternate": ["3-7", "8-4", "4-9", "4-2"], "dense_first": ["8-4", "4-2", "3-11", "8-1"]}, "ms": {"bm25": 8.199, "dense": 13.362, "rrf": 21.575, "alternate": 21.563, "dense_first": 21.57}},
+    {"paper": "2305.10601v2", "kind": "negative", "question": "How many Tesla batteries were used in the experiments?", "target": "", "top4": {"bm25": ["14-7", "9-6", "5-10", "13-2"], "dense": ["5-10", "13-2", "4-11", "13-1"], "rrf": ["5-10", "13-2", "4-11", "13-1"], "alternate": ["14-7", "5-10", "9-6", "13-2"], "dense_first": ["5-10", "13-2", "4-11", "13-1"]}, "ms": {"bm25": 7.902, "dense": 12.673, "rrf": 20.588, "alternate": 20.577, "dense_first": 20.583}},
+    {"paper": "2307.03172v3", "kind": "direct", "question": "Where does the answer-containing Wikipedia document come from for each query?", "target": "3-7", "top4": {"bm25": ["3-7", "3-8", "3-6", "3-4"], "dense": ["3-7", "3-6", "3-8", "4-1"], "rrf": ["3-7", "3-8", "3-6", "3-4"], "alternate": ["3-7", "3-8", "3-6", "3-4"], "dense_first": ["3-7", "3-6", "3-8", "4-1"]}, "ms": {"bm25": 12.05, "dense": 15.825, "rrf": 27.897, "alternate": 27.879, "dense_first": 27.885}},
+    {"paper": "2307.03172v3", "kind": "paraphrase", "question": "How do they obtain the one source that is supposed to resolve the question?", "target": "3-7", "top4": {"bm25": ["3-7", "3-4", "3-1", "6-4"], "dense": ["3-7", "3-5", "3-4", "4-1"], "rrf": ["3-7", "3-4", "3-5", "4-1"], "alternate": ["3-7", "3-4", "3-5", "3-1"], "dense_first": ["3-7", "3-5", "3-4", "4-1"]}, "ms": {"bm25": 11.872, "dense": 15.217, "rrf": 27.11, "alternate": 27.093, "dense_first": 27.1}},
+    {"paper": "2307.03172v3", "kind": "direct", "question": "Which retrieval system and fine-tuning dataset were used to collect distractor documents?", "target": "3-8", "top4": {"bm25": ["3-8", "8-10", "16-3", "14-9"], "dense": ["3-8", "3-13", "14-10", "3-7"], "rrf": ["3-8", "14-9", "9-7", "3-13"], "alternate": ["3-8", "8-10", "3-13", "16-3"], "dense_first": ["3-8", "3-13", "14-10", "3-7"]}, "ms": {"bm25": 11.18, "dense": 14.008, "rrf": 25.203, "alternate": 25.19, "dense_first": 25.2}},
+    {"paper": "2307.03172v3", "kind": "paraphrase", "question": "What search engine selected the misleading passages and which collection was it adapted on?", "target": "3-8", "top4": {"bm25": ["3-6", "1-7", "14-10", "3-8"], "dense": ["14-10", "3-7", "4-1", "3-8"], "rrf": ["14-10", "3-6", "3-8", "4-1"], "alternate": ["3-6", "14-10", "1-7", "3-7"], "dense_first": ["14-10", "3-7", "4-1", "3-8"]}, "ms": {"bm25": 11.711, "dense": 16.117, "rrf": 27.847, "alternate": 27.831, "dense_first": 27.838}},
+    {"paper": "2307.03172v3", "kind": "direct", "question": "How is accuracy judged against NaturalQuestions annotations in multi-document QA?", "target": "3-11", "top4": {"bm25": ["3-11", "14-4", "9-7", "3-7"], "dense": ["3-7", "3-11", "3-3", "18-1"], "rrf": ["3-11", "3-7", "9-7", "14-4"], "alternate": ["3-11", "3-7", "14-4", "9-7"], "dense_first": ["3-7", "3-11", "3-3", "18-1"]}, "ms": {"bm25": 11.468, "dense": 15.062, "rrf": 26.549, "alternate": 26.533, "dense_first": 26.542}},
+    {"paper": "2307.03172v3", "kind": "paraphrase", "question": "What does a generated reply need to contain to earn credit on the reading task?", "target": "3-11", "top4": {"bm25": ["3-7", "1-3", "6-4", "3-10"], "dense": ["3-5", "3-7", "9-7", "1-4"], "rrf": ["3-7", "3-5", "3-4", "3-10"], "alternate": ["3-7", "3-5", "1-3", "6-4"], "dense_first": ["3-5", "3-7", "9-7", "1-4"]}, "ms": {"bm25": 11.559, "dense": 14.924, "rrf": 26.501, "alternate": 26.486, "dense_first": 26.494}},
+    {"paper": "2307.03172v3", "kind": "direct", "question": "Which key-value pair counts were tested and how many examples per count?", "target": "6-8", "top4": {"bm25": ["8-8", "6-4", "17-7", "6-8"], "dense": ["7-2", "7-1", "6-8", "17-7"], "rrf": ["17-7", "6-8", "6-4", "7-2"], "alternate": ["8-8", "7-2", "6-4", "7-1"], "dense_first": ["7-2", "7-1", "6-8", "17-7"]}, "ms": {"bm25": 11.442, "dense": 14.564, "rrf": 26.026, "alternate": 26.009, "dense_first": 26.018}},
+    {"paper": "2307.03172v3", "kind": "paraphrase", "question": "What dictionary sizes were tried for synthetic lookups and how many trials were run at each size?", "target": "6-8", "top4": {"bm25": ["3-12", "14-7", "2-9", "16-1"], "dense": ["6-9", "6-4", "6-8", "2-6"], "rrf": ["6-9", "2-6", "6-5", "16-1"], "alternate": ["3-12", "6-9", "14-7", "6-4"], "dense_first": ["6-9", "6-4", "6-8", "2-6"]}, "ms": {"bm25": 11.827, "dense": 15.023, "rrf": 26.868, "alternate": 26.853, "dense_first": 26.861}},
+    {"paper": "2307.03172v3", "kind": "negative", "question": "Galactic redshift spectroscopy?", "target": "", "top4": {"bm25": [], "dense": ["4-1", "7-2", "8-3", "7-9"], "rrf": ["4-1", "7-2", "8-3", "7-9"], "alternate": ["4-1", "7-2", "8-3", "7-9"], "dense_first": ["4-1", "7-2", "8-3", "7-9"]}, "ms": {"bm25": 11.694, "dense": 11.545, "rrf": 23.251, "alternate": 23.242, "dense_first": 23.246}}
+  ]
+}

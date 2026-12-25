@@ -83,6 +83,14 @@ class Answer(Record):
     verdict: Verdict | None = None
 
 
+class RetrievalInfo(Record):
+    method: Literal["embeddinggemma", "bm25"]
+    model: str | None = None
+    digest: str | None = None
+    embedding_requests: int = Field(default=0, ge=0)
+    fallback_reason: Literal["model_missing", "unavailable", "timeout", "invalid_response"] | None = None
+
+
 class Event(Record):
     step: int = Field(ge=1)
     kind: str
@@ -92,6 +100,7 @@ class Event(Record):
     input_tokens: int | None = None
     output_tokens: int | None = None
     path: str | None = None
+    retrieval: RetrievalInfo | None = None
 
 
 class ConversationMessage(Record):

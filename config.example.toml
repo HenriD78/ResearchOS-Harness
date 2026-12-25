@@ -2,6 +2,9 @@
 provider = "ollama"  # "gemini" to send prompts to Google AI Studio
 ollama_model = "qwen3.5:4b"
 ollama_port = 11434
+retrieval = "auto"  # "bm25" works without an embedding model
+embedding_model = "embeddinggemma-2:440m"
+embedding_timeout = 15.0
 gemini_model = "gemini-3.5-flash-lite"
 session_dir = ".researchos/sessions"
 workspace_dir = ".researchos/workspace"

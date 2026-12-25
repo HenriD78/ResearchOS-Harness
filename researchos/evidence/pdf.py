@@ -1,5 +1,6 @@
 """Turn a local text PDF into page-numbered passages with stable IDs."""
 
+import hashlib
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -99,13 +100,16 @@ def require_pymupdf():
 
 
 @lru_cache(maxsize=32)
-def _pages(path: Path, _mtime: int, _size: int) -> tuple[tuple[str, ...], ...]:
+def _pages(path: Path, digest: str) -> tuple[tuple[str, ...], ...]:
     pymupdf = require_pymupdf()
 
     # Expand ligatures: a reader searching the page types "fi", not U+FB01.
     flags = pymupdf.TEXT_PRESERVE_WHITESPACE | pymupdf.TEXT_MEDIABOX_CLIP
     try:
-        with pymupdf.open(path, filetype="pdf") as document:
+        content = path.read_bytes()
+        if hashlib.sha256(content).hexdigest() != digest:
+            raise ToolError("NO_TEXT")
+        with pymupdf.open(stream=content, filetype="pdf") as document:
             if document.needs_pass:
                 raise ToolError("NO_TEXT")
             return tuple(
@@ -119,10 +123,16 @@ def _pages(path: Path, _mtime: int, _size: int) -> tuple[tuple[str, ...], ...]:
 
 def load(paper: Paper) -> list[Passage]:
     """All passages in reading order. IDs depend only on the paper ID and the file."""
+    return load_versioned(paper)[0]
+
+
+def load_versioned(paper: Paper) -> tuple[list[Passage], str]:
+    """Return passages and the content hash used to invalidate the extraction cache."""
     try:
         path = paper.pdf_path.resolve(strict=True)
-        info = path.stat()
-        pages = _pages(path, info.st_mtime_ns, info.st_size)
+        with path.open("rb") as source:
+            digest = hashlib.file_digest(source, "sha256").hexdigest()
+        pages = _pages(path, digest)
     except OSError:
         raise ToolError("NO_TEXT") from None
     found = [
@@ -132,4 +142,4 @@ def load(paper: Paper) -> list[Passage]:
     ]
     if not any(c.isalpha() for p in found for c in p.text):
         raise ToolError("NO_TEXT")
-    return found
+    return found, digest

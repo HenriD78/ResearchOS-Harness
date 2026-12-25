@@ -124,6 +124,18 @@ def duration(ms: float) -> str:
     return f"{ms:.0f} ms" if ms < 1000 else f"{ms / 1000:.1f} s"
 
 
+def retrieval_label(event: Event) -> str:
+    info = event.retrieval
+    if info is None:
+        return ""
+    label = (info.model or "EmbeddingGemma") if info.method == "embeddinggemma" else "BM25"
+    if info.fallback_reason:
+        label += f" (fallback: {info.fallback_reason.replace('_', ' ')})"
+    if info.embedding_requests:
+        label += f" · {info.embedding_requests} embedding request(s)"
+    return " · " + label
+
+
 def trace(console: Console, reply: Reply):
     if not reply.events:
         console.print(Text(reply.answer.markdown if reply.answer else "No events.", "yellow"))
@@ -133,6 +145,7 @@ def trace(console: Console, reply: Reply):
         label = event.tool or event.kind
         if event.path:
             label += " · " + event.path
+        label += retrieval_label(event)
         table.add_row(str(event.step), Text(clean(label)), Text(clean(event.outcome)),
                       duration(event.elapsed_ms))
     console.print(table)

@@ -14,6 +14,9 @@ class Settings(Record):
     provider: Literal["ollama", "gemini"] = "ollama"
     ollama_model: Identifier = "qwen3.5:4b"
     ollama_port: int = Field(default=11434, ge=1, le=65535)
+    retrieval: Literal["auto", "bm25"] = "auto"
+    embedding_model: Literal["embeddinggemma-2:440m"] = "embeddinggemma-2:440m"
+    embedding_timeout: float = Field(default=15.0, gt=0)
     gemini_model: Identifier = "gemini-3.5-flash-lite"
     session_dir: Path = Path(".researchos/sessions")
     workspace_dir: Path = DEFAULT_WORKSPACE

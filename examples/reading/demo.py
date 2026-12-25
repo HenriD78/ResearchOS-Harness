@@ -81,7 +81,10 @@ def main():
         settings = settings.model_copy(update={"session_dir": Path(root) / "sessions"})
         pdf = args.pdf or write_pdf(Path(root) / "synthetic.pdf", PAGES)
         paper = Paper(id="P01", title=pdf.stem, year=2025, abstract="", source_url="", pdf_path=pdf)
-        harness = build(settings, plugins=[catalog(paper), read.plugin()],
+        from researchos.evidence.semantic import Retriever
+
+        reader = read.plugin(retriever=Retriever(settings)) if args.pdf else read.plugin()
+        harness = build(settings, plugins=[catalog(paper), reader],
                         model=None if args.pdf else ScriptedModel())
         questions = args.question or ["What accuracy does the method reach on the test split?",
                                       "Is the accuracy gain statistically significant?"]
