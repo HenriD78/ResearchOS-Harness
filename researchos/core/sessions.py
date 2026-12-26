@@ -73,6 +73,10 @@ class SessionState:
     incomplete_usage: bool = False
 
     def selections(self, status: str, answer: Answer) -> tuple[str | None, list[str]]:
+        if (status == "insufficient" and self.plan and self.plan.mode == "read"
+                and answer.paper_ids == self.plan.paper_ids):
+            require(len(self.plan.paper_ids) == 1)
+            return self.plan.paper_ids[0], self.ranked
         if status == "done":
             require(self.status == "running" and self.plan is not None)
             if self.plan.mode == "read":

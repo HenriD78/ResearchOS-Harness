@@ -92,7 +92,10 @@ class Controller:
                 skill = self.registry.skills[plan.mode]
                 answer = ctx.validate(skill.execute(plan.model_copy(deep=True), ctx))
                 session.remaining()
-                session.end("done", "Completed.", answer)
+                if answer.verdict == "insufficient":
+                    session.end("insufficient", "Insufficient paper evidence.", answer)
+                else:
+                    session.end("done", "Completed.", answer)
         except Stop as exc:
             session.close_interrupted_attempt()
             session.end(exc.status, str(exc), Answer(markdown=str(exc)))

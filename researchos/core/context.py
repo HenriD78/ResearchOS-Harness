@@ -169,7 +169,7 @@ class SkillContext:
         elif name == "passages":
             if any(p.paper_id != args.paper.id for p in value):
                 raise Stop("Retrieved passages belong to a different paper.")
-            if not value:
+            if not value and self._plan.mode != "read":
                 raise Stop(f"No evidence for {args.paper.id}.", "insufficient")
             self._passages.update(value)
             if sum(len(p.model_dump_json()) for p in self._passages) > EVIDENCE_TOKENS * CHARS_PER_TOKEN:
@@ -186,15 +186,16 @@ class SkillContext:
     def validate(self, value) -> Answer:
         self._execution.complete()
         answer = Answer.model_validate(value, strict=True)
-        if answer.verdict == "insufficient":
-            if self._plan.mode == "read":
-                raise Stop("The model could not produce a verified answer from the retrieved passages.",
-                           "insufficient")
+        if answer.verdict == "insufficient" and self._plan.mode != "read":
             raise Stop("Insufficient evidence for a conclusion.", "insufficient")
         if not set(answer.paper_ids) <= self._papers.keys() or not set(answer.refs) <= self._verified:
             raise Stop("Answer contains unverified evidence.", "insufficient")
         if self._plan.mode != "discover":
             required = set(self._plan.paper_ids)
+            if self._plan.mode == "read" and answer.verdict == "insufficient":
+                if set(answer.paper_ids) != required:
+                    raise Stop("Missing selected paper.", "insufficient")
+                return answer
             if set(answer.paper_ids) != required or {r.paper_id for r in answer.refs} != required:
                 raise Stop("Missing verified citations for the selected papers.", "insufficient")
         if self._plan.mode == "compare":

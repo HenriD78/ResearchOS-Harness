@@ -196,3 +196,27 @@ def test_correction_uses_remaining_time_and_cannot_dispatch_verification(tmp_pat
     assert reply.status == "error" and "time budget" in reply.answer.markdown
     assert [e.outcome for e in reply.events if e.kind == "model"] == ["ok", "timeout"]
     assert [e.tool for e in reply.events if e.tool] == ["paper", "passages"]
+
+
+def test_optional_tutor_supplement_reserves_verification_time(tmp_path, clock):
+    from researchos.demo import plugins as demo_plugins
+
+    model = Mock()
+    limits = []
+
+    def generate(prompt, schema):
+        limits.append(deadline.remaining())
+        clock.return_value += 2 if len(limits) == 1 else 3
+        return schema.model_validate({"answered": True, "claims": [{
+            "passage_id": "P01-b", "quote": "Retrieval accuracy was 84%",
+            "statement": "Retrieval accuracy was 84%."}]})
+
+    model.generate.side_effect = generate
+    settings = Settings(session_dir=tmp_path, total_timeout_seconds=8, tool_timeout_seconds=3)
+    ctl = build(settings, plugins=demo_plugins(), model=model)
+    ctl.handle(PLAN.model_copy(update={"question": "/read P01 Explain why accuracy matters"}))
+    reply = ctl.handle(RUN)
+    assert limits == [8, 3]
+    assert reply.status == "done" and reply.answer.refs
+    assert [e.outcome for e in reply.events if e.kind == "model"] == ["ok", "timeout"]
+    assert [e.tool for e in reply.events if e.tool] == ["paper", "passages", "check_refs"]

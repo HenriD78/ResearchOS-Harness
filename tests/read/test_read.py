@@ -146,11 +146,14 @@ def test_workspace_labels_resolve_to_exact_sources_in_stream_and_answer():
 
 
 @pytest.mark.parametrize("question", ["zebrafish genome", "What does page 99 say?"])
-def test_no_passage_means_no_model_call(ask, question):
-    run, model = ask()
+def test_no_passage_returns_labeled_background(ask, question):
+    run, model = ask({"answered": False, "claims": [], "teaching": [
+        {"kind": "background", "text": "General explanatory material."}]})
     reply = run(question)
-    assert reply.status == "insufficient" and "No evidence for P01" in reply.answer.markdown
-    assert model.prompts == []
+    assert reply.status == "insufficient" and not reply.answer.refs
+    assert reply.answer.markdown.startswith("**Grounding notice:**")
+    assert "General explanatory material." in reply.answer.markdown
+    assert len(model.prompts) == 1 and "Passages:\n[]" in model.prompts[0]
 
 
 def test_unreadable_pdf_reports_no_text(ask, tmp_path):
@@ -179,7 +182,7 @@ def test_restart_follow_up_requires_fresh_evidence(tmp_path):
     settings = Settings(session_dir=tmp_path / "sessions")
     items = [catalog(paper), read.plugin()]
     dataset = GOOD | {"statement": "They used DemoQA.", "quote": "The evaluation dataset is DemoQA"}
-    model = Model(reading(GOOD), reading(dataset), reading(GOOD))
+    model = Model(reading(GOOD), reading(dataset), reading(), reading(GOOD))
     run = Request(session_id="study", action="run")
 
     def ask_after_restart(question):
@@ -193,11 +196,130 @@ def test_restart_follow_up_requires_fresh_evidence(tmp_path):
     assert follow_up.status == "done" and follow_up.answer.refs[0].quote == dataset["quote"]
     missing = ask_after_restart("What zebrafish protein did they study?")
     assert missing.status == "insufficient" and not missing.answer.refs
-    assert len(model.prompts) == 2
+    assert len(model.prompts) == 3
     reply = ask_after_restart("Which split was used for accuracy?")
     assert reply.status == "done" and reply.answer.refs[0].page == 2
-    assert len(model.prompts) == 3
+    assert len(model.prompts) == 4
     assert tools(reply) == ["paper", "passages", "check_refs"]
+
+
+def test_teaching_and_critical_analysis_keep_valid_sources(ask):
+    data = reading(GOOD, GOOD | {"quote": "invented quote"}) | {"teaching": [
+        {"kind": "worked_example", "text": "Imagine 10 examples and 7 correct predictions."},
+        {"kind": "critical_analysis", "text": "Accuracy alone can hide class imbalance.", "claim_index": 1},
+        {"kind": "critical_analysis", "text": "Unsupported interpretation.", "claim_index": 2},
+        {"kind": "critical_analysis", "text": "Unverified result was 999%.", "claim_index": 1},
+    ]}
+    run, model = ask(data)
+    reply = run("Explain why accuracy matters")
+    assert reply.status == "done" and len(reply.answer.refs) == 1
+    assert "Worked example (hypothetical)" in reply.answer.markdown
+    assert "10 examples" in reply.answer.markdown
+    assert '"The method reaches 84% accuracy" — PDF page 2 [1]' in reply.answer.markdown
+    assert "Unsupported interpretation" not in reply.answer.markdown and "999%" not in reply.answer.markdown
+    assert "Learning objectives: motivation, concept" in model.prompts[0]
+
+
+def test_missing_critique_gets_a_bounded_supplement(ask):
+    initial = reading(GOOD) | {"teaching": [{"kind": "worked_example", "text": "Imagine 10 cases."}]}
+    supplement = reading(GOOD) | {"teaching": [
+        {"kind": "critical_analysis", "claim_index": 1, "text": "Accuracy can conceal uneven performance."}]}
+    run, model = ask(initial, supplement)
+    reply = run("Explain why accuracy matters")
+    assert reply.status == "done" and len(reply.answer.refs) == 1
+    assert "Imagine 10 cases." in reply.answer.markdown
+    assert '"The method reaches 84% accuracy" — PDF page 2 [1]' in reply.answer.markdown
+    assert "Accuracy can conceal uneven performance." in reply.answer.markdown
+    assert len(model.prompts) == 2 and "Accepted claims:" in model.prompts[-1]
+
+
+def test_tutorial_keeps_direct_quote_when_paraphrase_fails(ask, tmp_path):
+    pdf = write_pdf(tmp_path / "results.pdf", [["The benchmark from 2014 used a test set. "
+        "The model attained a score of 84% on that benchmark. "
+        "The algorithm requires a constant number of sequential steps."]])
+    claims = [
+        {"passage_id": "P01-p1-1", "quote": "The model attained a score of 84%", "statement": "The model attained 99%."},
+        {"passage_id": "P01-p1-1", "quote": "The algorithm requires a constant number of sequential steps",
+         "statement": "The algorithm needs O(1) sequential steps."},
+    ]
+    draft = reading(*claims) | {"teaching": [
+        {"kind": "critical_analysis", "claim_index": 2, "text": "O(1) sequential depth can permit parallel computation; total work may still grow with input length."}]}
+    run, model = ask(draft, pdf=pdf)
+    reply = run("Explain why the algorithm matters")
+    assert reply.status == "done" and len(model.prompts) == 1
+    assert "99%" not in reply.answer.markdown
+    assert "The model attained a score of 84% on that benchmark" in reply.answer.markdown
+    assert "O(1) sequential depth" in reply.answer.markdown
+    assert "Withheld 2 statements" in reply.answer.markdown
+
+
+def test_optional_supplement_failure_and_replay(tmp_path):
+    from unittest.mock import Mock
+
+    pdf = write_pdf(tmp_path / "demo.pdf", PAGES)
+    paper = Paper(id="P01", title="Synthetic", year=2025, abstract="", source_url="", pdf_path=pdf)
+    settings = Settings(session_dir=tmp_path / "sessions")
+    model = Model(reading(GOOD))
+    reader = read.plugin()
+    reader.tools["check_refs"] = Mock(side_effect=[KeyboardInterrupt(), True])
+    plugins = [catalog(paper), reader]
+    controller = build(settings, model=model, plugins=plugins)
+    request = Request(session_id="optional", action="plan", mode="read", paper_ids=[paper.id],
+                      question="Explain why accuracy matters")
+    assert controller.handle(request).status == "planned"
+    run = Request(session_id="optional", action="run")
+    with pytest.raises(KeyboardInterrupt):
+        controller.handle(run)
+    reply = build(settings, model=model, plugins=plugins).handle(run)
+    assert reply.status == "done" and len(model.prompts) == 2
+    assert [event.outcome for event in reply.events if event.kind == "model"] == ["ok", "failed"]
+    assert "critical interpretation" in reply.answer.markdown
+    assert reader.tools["check_refs"].call_count == 2
+
+
+def test_optional_supplement_respects_model_budget(tmp_path):
+    from unittest.mock import Mock
+
+    pdf = write_pdf(tmp_path / "demo.pdf", PAGES)
+    paper = Paper(id="P01", title="Synthetic", year=2025, abstract="", source_url="", pdf_path=pdf)
+    settings = Settings(session_dir=tmp_path / "sessions", max_model_calls=1)
+    model = Model(reading(GOOD))
+    reader = read.plugin()
+    reader.tools["check_refs"] = Mock(side_effect=[KeyboardInterrupt(), True])
+    plugins = [catalog(paper), reader]
+    controller = build(settings, model=model, plugins=plugins)
+    request = Request(session_id="budget", action="plan", mode="read", paper_ids=[paper.id],
+                      question="Explain why accuracy matters")
+    assert controller.handle(request).status == "planned"
+    run = Request(session_id="budget", action="run")
+    with pytest.raises(KeyboardInterrupt):
+        controller.handle(run)
+    reply = build(settings, model=model, plugins=plugins).handle(run)
+    assert reply.status == "done" and len(model.prompts) == 1
+    assert tools(reply) == ["paper", "passages", "check_refs", "check_refs"]
+
+
+def test_workspace_broad_question_and_ungrounded_replay(tmp_path):
+    from researchos.core.catalog import pdf_id
+
+    write_pdf(tmp_path / "demo.pdf", PAGES)
+    model = Model({"answered": False, "claims": [], "teaching": [
+        {"kind": "background", "text": "General context."}]}, reading(GOOD | {"passage_id": "p2-1"}))
+    settings = Settings(workspace_dir=tmp_path, session_dir=tmp_path / "sessions", retrieval="bm25")
+    controller = build(settings, model=model)
+    selected = pdf_id(controller.registry.workspace, "demo.pdf")
+    plan = Request(session_id="tutor", action="plan", mode="read", paper_ids=[selected],
+                   question="Explain why zebrafish research matters")
+    assert controller.handle(plan).status == "planned"
+    run = Request(session_id="tutor", action="run")
+    reply = controller.handle(run)
+    assert reply.status == "insufficient" and "General context." in reply.answer.markdown
+    retrieval, = [event.retrieval for event in reply.events if event.tool == "passages"]
+    assert retrieval.query_count > 1
+    assert build(settings, model=model).handle(run) == reply
+    followup = plan.model_copy(update={"question": QUESTION, "paper_ids": []})
+    assert controller.handle(followup).plan.paper_ids == [selected]
+    assert controller.handle(run).status == "done"
 
 
 def test_offline_demo_shows_success_and_failure():
