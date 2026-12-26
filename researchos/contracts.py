@@ -105,6 +105,7 @@ class Event(Record):
     elapsed_ms: float = Field(default=0, ge=0)
     input_tokens: int | None = None
     output_tokens: int | None = None
+    finish_reason: str | None = None
     path: str | None = None
     retrieval: RetrievalInfo | None = None
 
@@ -138,7 +139,7 @@ class Reply(Record):
 
 class Context(Protocol):
     def call(self, name: str, **args: Any) -> Any: ...
-    def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T: ...
+    def generate[T: BaseModel](self, prompt: str, schema: type[T], *, optional: bool = False) -> T | None: ...
 
 
 @dataclass(frozen=True)

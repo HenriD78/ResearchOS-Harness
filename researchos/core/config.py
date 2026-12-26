@@ -14,17 +14,20 @@ class Settings(Record):
     provider: Literal["ollama", "gemini"] = "ollama"
     ollama_model: Identifier = "qwen3.5:4b"
     ollama_port: int = Field(default=11434, ge=1, le=65535)
+    ollama_temperature: float = Field(default=0.0, ge=0, le=2)
+    ollama_num_ctx: int = Field(default=12288, gt=0)
     retrieval: Literal["auto", "bm25"] = "auto"
     embedding_model: Literal["embeddinggemma-2:440m"] = "embeddinggemma-2:440m"
     embedding_timeout: float = Field(default=15.0, gt=0, strict=True)
     gemini_model: Identifier = "gemini-3.5-flash-lite"
+    gemini_thinking_level: Literal["MINIMAL", "LOW", "MEDIUM", "HIGH"] | None = None
     session_dir: Path = Path(".researchos/sessions")
     workspace_dir: Path = DEFAULT_WORKSPACE
     context_budget: int = Field(default=8000, gt=0)
     history_budget: int = Field(default=1000, gt=0)
     keep_recent_tokens: int = Field(default=600, gt=0)
     summary_max_tokens: int = Field(default=400, gt=0)
-    timeout: float = Field(default=180.0, gt=0, strict=True)
+    timeout: float = Field(default=300.0, gt=0, strict=True)
     tool_timeout_seconds: float = Field(default=30.0, gt=0, strict=True)
     total_timeout_seconds: float = Field(default=240.0, gt=0, strict=True)
     max_tokens: int = Field(default=2048, gt=0)

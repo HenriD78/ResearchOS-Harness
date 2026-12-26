@@ -7,8 +7,9 @@ from http.client import HTTPConnection, HTTPException
 from pydantic import BaseModel
 
 from .. import deadline
+from ..diagnostics import record
 from ..config import Settings
-from .base import ProviderError, bounded_connection, usage
+from .base import ProviderError, bounded_connection, finish_reason, usage
 
 
 class Ollama:
@@ -80,14 +81,21 @@ class Ollama:
     def _generate(self, prompt, schema, on_text):
         if not self._checked:
             self._check()
+        options = {"temperature": self.settings.ollama_temperature, "num_predict": self.settings.max_tokens,
+                   "num_ctx": self.settings.ollama_num_ctx}
+        record("prompt", model=self.settings.ollama_model, prompt=prompt, schema=schema.__name__, options=options)
         body = self._request("/api/chat", {
             "model": self.settings.ollama_model,
             "messages": [{"role": "user", "content": prompt}],
             "format": schema.model_json_schema(), "stream": on_text is not None, "think": False,
-            "options": {"temperature": 0, "num_predict": self.settings.max_tokens},
+            "options": options,
         }, on_text)
         usage.set((body.get("prompt_eval_count"), body.get("eval_count")))
+        reason = body.get("done_reason")
+        finish_reason.set(reason if reason in ("stop", "length", "load", "unload") else None)
         message = body.get("message")
+        if isinstance(message, dict) and isinstance(message.get("content"), str):
+            record("raw_response", text=message["content"])
         if (body.get("done") is not True or body.get("done_reason") == "length"
                 or not isinstance(message, dict) or not isinstance(message.get("content"), str)):
             raise ProviderError("Ollama response incomplete or truncated.")

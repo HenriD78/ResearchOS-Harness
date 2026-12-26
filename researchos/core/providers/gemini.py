@@ -8,8 +8,9 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from .. import deadline
+from ..diagnostics import record
 from ..config import Settings
-from .base import ProviderError, usage
+from .base import ProviderError, finish_reason, usage
 
 
 class Gemini:
@@ -36,6 +37,9 @@ class Gemini:
 
     def generate_stream[T: BaseModel](self, prompt: str, schema: type[T],
                                       on_text: Callable[[str], None] | None) -> T:
+        record("prompt", model=self.settings.gemini_model, prompt=prompt, schema=schema.__name__,
+               options={"max_output_tokens": self.settings.max_tokens,
+                        "thinking_level": self.settings.gemini_thinking_level})
         pieces = []
         finish = None
         tokens = (None, None)
@@ -62,6 +66,9 @@ class Gemini:
                 config = {"response_mime_type": "application/json",
                           "response_json_schema": schema.model_json_schema(),
                           "max_output_tokens": self.settings.max_tokens}
+                if self.settings.gemini_thinking_level:
+                    config["thinking_config"] = {"thinking_level": self.settings.gemini_thinking_level,
+                                                 "include_thoughts": False}
                 if "automatic_continuation" in GenerateContentConfig.model_fields:
                     config["automatic_continuation"] = False
                 kwargs = dict(model=self.settings.gemini_model, contents=prompt, config=config)
@@ -89,11 +96,18 @@ class Gemini:
             text = "".join(pieces)
         except (TimeoutError, ProviderError):
             raise
-        except Exception:
+        except Exception as exc:
             # SDK error messages may contain request data or credentials.
-            raise ProviderError("Gemini request failed. Check model, credentials and quota.") from None
+            code = getattr(exc, "code", None)
+            if code == 503:
+                raise ProviderError("Gemini service unavailable (HTTP 503).") from None
+            detail = f" (HTTP {code})" if type(code) is int and 400 <= code <= 599 else ""
+            raise ProviderError(f"Gemini request failed{detail}. Check model, credentials and quota.") from None
         finally:
             usage.set(tokens)
+            reason = getattr(finish, "value", finish)
+            finish_reason.set(reason if isinstance(reason, str) and reason.isupper() and len(reason) < 40 else None)
+            record("raw_response", text="".join(pieces))
         if not text:
             raise ProviderError("Empty Gemini response.")
         return schema.model_validate_json(text, strict=True)

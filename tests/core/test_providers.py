@@ -97,16 +97,21 @@ def test_gemini_config_and_no_secrets(google):
     generate = google.return_value.aio.models.generate_content
     generate.return_value = Mock(text='{"mode":"read"}', candidates=[Mock(finish_reason="STOP")],
                                  usage_metadata=None)
-    client = provider(Settings(provider="gemini"))
+    client = provider(Settings(provider="gemini", gemini_thinking_level="MINIMAL"))
     assert client.generate("question", Route) == Route(mode="read")
     assert google.call_args.kwargs["api_key"] == "fake-secret"
     assert google.call_args.kwargs["http_options"]["retry_options"]["attempts"] == 1
     assert "fake-secret" not in str(generate.call_args)
     assert generate.call_args.kwargs["config"]["response_json_schema"] == Route.model_json_schema()
-    generate.side_effect = RuntimeError("fake-secret")
+    assert generate.call_args.kwargs["config"]["thinking_config"] == {
+        "thinking_level": "MINIMAL", "include_thoughts": False}
+    fault = RuntimeError("fake-secret")
+    fault.code = 503
+    generate.side_effect = fault
     with pytest.raises(ProviderError) as err:
         client.generate("question", Route)
     assert "fake-secret" not in str(err.value)
+    assert "HTTP 503" in str(err.value)
 
 
 def test_gemini_bad_json_and_timeout(google, monkeypatch):

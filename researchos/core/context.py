@@ -26,7 +26,7 @@ class SkillContext:
         self._comparison: Comparison | None = None
         self._file_versions: dict[str, str] = {}
 
-    def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
+    def generate[T: BaseModel](self, prompt: str, schema: type[T], *, optional: bool = False) -> T | None:
         if self._execution.failure:
             raise self._execution.failure
         plan = self._plan
@@ -36,12 +36,14 @@ class SkillContext:
         task = f"Approved research plan: {plan.model_dump_json()}\n{prompt}"
         available = self._execution.settings.context_budget * CHARS_PER_TOKEN - len(policy) - len(task)
         if available < 0:
+            if optional:
+                return None
             raise Stop("The question and supporting evidence exceed the context budget.", "insufficient")
         history = model_history(self._execution, self._provider)
         # Leave current evidence intact, including page numbers and quotes.
         text = policy + (history if len(history) <= available else "") + task
         return self._execution.invoke(None, {"prompt": text}, TypeAdapter(schema),
-                                      lambda: self._generate(text, schema))
+                                      lambda: self._generate(text, schema), optional=optional)
 
     def _generate[T: BaseModel](self, text: str, schema: type[T]) -> T:
         session = self._execution.session

@@ -9,7 +9,8 @@ from researchos.contracts import MissingDependencyError, ToolError
 from . import deadline
 from .config import Settings
 from .events import LiveEvent, Stop, retrieval_info
-from .providers.base import ProviderError, usage
+from .providers.base import ProviderError, finish_reason, usage
+from .diagnostics import record
 from .sessions import SessionError, SessionManager, fingerprint
 
 
@@ -29,11 +30,21 @@ class Execution:
             raise Stop("Execution sequence changed. Create a new plan.")
 
     def invoke(self, name: str | None, inputs: dict, result: TypeAdapter, operation, *, routing=False,
-               path: str | None = None):
+               path: str | None = None, optional=False):
         if self.failure:
             raise self.failure
+        if optional:
+            if self.position < len(self.saved):
+                # A skipped optional generation leaves no checkpoint before the next tool.
+                if self.saved[self.position].event.kind != "model":
+                    return None
+            else:
+                used = sum(event.kind == "model" for event in self.session.state.events)
+                if used >= self.settings.max_model_calls or self.session.remaining() <= self.settings.tool_timeout_seconds:
+                    return None
         try:
-            return self._invoke(name, inputs, result, operation, "routing" if routing else "skill", path)
+            return self._invoke(name, inputs, result, operation, "routing" if routing else "skill", path,
+                                optional=optional)
         except Stop as exc:
             self.failure = exc
             raise
@@ -52,7 +63,7 @@ class Execution:
             self.session.remaining()
             return None
 
-    def _invoke(self, name, inputs, result, operation, purpose, path=None):
+    def _invoke(self, name, inputs, result, operation, purpose, path=None, *, optional=False):
         self.session.remaining()
         kind = "tool" if name else "model"
         position = 0
@@ -74,6 +85,8 @@ class Execution:
             if previous.outcome != "interrupted" and not (
                 name and name not in ("write", "edit") and previous.outcome in ("timeout", "transient")
             ):
+                if optional:
+                    return None
                 raise Stop(f"Previous {name or 'model'} attempt failed. Create a new plan.")
 
         while True:
@@ -85,19 +98,32 @@ class Execution:
                 if len(attempts) >= self.settings.max_tool_attempts:
                     raise Stop(f"Tool attempt budget exhausted before {name}.")
             elif len(attempts) >= self.settings.max_model_calls:
+                if optional:
+                    return None
                 raise Stop("Model call budget exhausted.")
 
             start = deadline.monotonic()
             limit = self.settings.tool_timeout_seconds if name else self.settings.timeout
             reserved = min(limit, self.session.remaining())
+            if optional:
+                # Leave time for the mandatory citation check after an optional supplement.
+                reserved = min(reserved, self.settings.tool_timeout_seconds,
+                               self.session.remaining() - self.settings.tool_timeout_seconds)
+                if reserved <= 0:
+                    if position > len(self.session.state.checkpoints):
+                        self.position -= 1
+                    return None
             event = self.session.start(position, signature, kind, name, purpose, path, reserved)
             usage.set((None, None))
+            finish_reason.set(None)
             retrieval_token = retrieval_info.set(None)
             failure = None
             encoded = None
             try:
                 with deadline.until(start + reserved):
                     value = result.validate_python(operation(), strict=True)
+                    if name in (None, "passages"):
+                        record("parsed_response" if name is None else "retrieved_passages", value=value)
                     if position:
                         encoded = result.dump_python(value, mode="json")
                     outcome = "ok"
@@ -135,6 +161,7 @@ class Execution:
                 "outcome": outcome, "elapsed_ms": round(elapsed * 1000, 3),
                 "input_tokens": tokens_in if type(tokens_in) is int else None,
                 "output_tokens": tokens_out if type(tokens_out) is int else None,
+                "finish_reason": finish_reason.get() if not name else None,
                 "retrieval": retrieval if name == "passages" else None,
             })
             self.session.finish(event, position, encoded)
@@ -144,5 +171,7 @@ class Execution:
                 self.session.notify(LiveEvent("retry", event))
                 continue
             if failure:
+                if optional:
+                    return None
                 raise failure
             return value

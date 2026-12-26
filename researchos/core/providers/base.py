@@ -11,6 +11,7 @@ from ..config import Settings
 
 # Isolate token counts across simultaneous client threads.
 usage: ContextVar[tuple[int | None, int | None]] = ContextVar("usage", default=(None, None))
+finish_reason: ContextVar[str | None] = ContextVar("finish_reason", default=None)
 
 
 @contextmanager
