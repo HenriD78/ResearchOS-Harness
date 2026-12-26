@@ -45,6 +45,7 @@ class Checkpoint:
     event: Event
     result: JsonValue = None
     intent: MutationIntent | None = None
+    invalid_outputs: int = 0
 
 
 @dataclass
@@ -188,6 +189,7 @@ class SessionState:
                 previous = self.checkpoints[entry.position - 1]
                 require(previous.signature == entry.signature and previous.result is None)
                 checkpoint.intent = previous.intent
+                checkpoint.invalid_outputs = previous.invalid_outputs
                 self.checkpoints[entry.position - 1] = checkpoint
         else:
             require(entry.position == 0 and event.kind == "model")
@@ -218,6 +220,7 @@ class SessionState:
                 require(entry.result == checkpoint.intent.result.model_dump(mode="json"))
             checkpoint.event = end
             checkpoint.result = entry.result
+            checkpoint.invalid_outputs += int(end.kind == "model" and end.outcome == "invalid_output")
         self.events[end.step - 1] = end
         self.pending = None
 
@@ -291,7 +294,19 @@ class SessionManager:
                 if pending := self.state.pending:
                     # No wall-clock estimate can separate a crashed call from restart wait.
                     self._prior = max(self._prior, pending.active_seconds + pending.reserved_seconds)
-                yield
+                try:
+                    yield
+                except KeyboardInterrupt:
+                    # An interrupted append may have left an incomplete final record.
+                    try:
+                        self.load()
+                        if pending := self.state.pending:
+                            elapsed_ms = round((self.active_seconds() - pending.active_seconds) * 1000, 3)
+                            self.close_interrupted_attempt(recover_mutation=True, elapsed_ms=elapsed_ms)
+                    except (OSError, SessionError, ValidationError):
+                        # Leave unfinished operations for crash recovery when the log cannot be committed.
+                        pass
+                    raise
             finally:
                 self._writing = False
 
@@ -449,9 +464,8 @@ class SessionManager:
     def mutation_intent(self, intent: MutationIntent):
         self._append("file_mutation", position=self.state.pending.position, intent=intent)
 
-    def close_interrupted_attempt(self, *, recover_mutation=False):
-        # Only a new writer holding the session lock can establish that the
-        # previous process left an attempt unfinished.
+    def close_interrupted_attempt(self, *, recover_mutation=False, elapsed_ms=0.0):
+        # Only the session writer may finalize an unfinished attempt.
         pending = self.state.pending
         if pending:
             if recover_mutation and pending.position and pending.event.tool in ("write", "edit"):
@@ -461,13 +475,13 @@ class SessionManager:
                         with self.workspace.lock(intent.result.path):
                             current = self.workspace.snapshot(intent.result.path, writing=True)
                             if digest(current) == intent.result.version:
-                                self.finish(pending.event.model_copy(update={"outcome": "ok"}),
+                                self.finish(pending.event.model_copy(update={"outcome": "ok", "elapsed_ms": elapsed_ms}),
                                             pending.position, intent.result.model_dump(mode="json"))
                                 return
                     except (Stop, OSError):
                         # The next authorized call will report the conflict or access error.
                         pass
-            event = pending.event.model_copy(update={"outcome": "interrupted"})
+            event = pending.event.model_copy(update={"outcome": "interrupted", "elapsed_ms": elapsed_ms})
             self.finish(event, pending.position, None)
 
     def compact(self, summary: str, first_kept: str, source: str):

@@ -1,3 +1,5 @@
+import hashlib
+import json
 from io import StringIO
 from pathlib import Path
 
@@ -125,6 +127,46 @@ def test_custom_storage_preserves_unrelated_files_and_skips_linked_dirs(tmp_path
     assert unrelated.read_text() == other_log.read_text() == "keep"
     assert empty.is_dir()
     assert not cli.controller.list_sessions()
+
+
+def test_reset_requires_ownership_of_hash_named_records(tmp_path, monkeypatch):
+    store = tmp_path / "shared"
+    settings = Settings(session_dir=store)
+    cli = terminal(settings=settings)
+    cli.dispatch("/new café")
+    cli.dispatch("/read P01 score")
+    log, = store.glob("*.jsonl")
+    header = json.loads(log.read_text().splitlines()[0])
+    header.pop("workspace_id")
+    # A legacy header still establishes ownership with an interrupted final write.
+    log.write_text(json.dumps(header) + '\n{"type":')
+    lock = log.with_suffix(".lock")
+    workspace = tmp_path / "external"
+    workspace.mkdir()
+    scoped = terminal(settings=settings, workspace=workspace, demo=True)
+    scoped.dispatch("/research retrieval")
+    scoped_log, = (store / "demo").rglob("*.jsonl")
+    workspace.rmdir()
+
+    relative = b"relative/path"
+    other_scope = store / ("b" * 64)
+    other_scope.mkdir()
+    files = {
+        store / ("a" * 64 + ".jsonl"): b'{"dataset":"keep"}\n',
+        store / ("a" * 64 + ".lock"): b"",
+        store / ("a" * 64 + ".workspace"): str(tmp_path).encode(),
+        store / (hashlib.sha256(relative).hexdigest() + ".workspace"): relative,
+        store / "demo" / ("c" * 64 + ".jsonl"): log.read_bytes(),
+        other_scope / scoped_log.name: scoped_log.read_bytes(),
+    }
+    for path, content in files.items():
+        path.write_bytes(content)
+    monkeypatch.setattr("sys.stdin", StringIO("RESET\n"))
+    assert cli.dispatch("/reset") is False
+    assert not log.exists() and not lock.exists() and not scoped_log.exists()
+    assert not scoped_log.with_suffix(".lock").exists()
+    assert {path: path.read_bytes() for path in store.rglob("*")
+            if path.is_file() and path.name != ".researchos.lock"} == files
 
 
 def test_partial_reset_drops_pending_plan_and_can_be_retried(monkeypatch):

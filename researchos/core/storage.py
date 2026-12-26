@@ -1,5 +1,7 @@
 """Coordinate normal writers with a confirmed local reset."""
 
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -9,6 +11,7 @@ from pathlib import Path
 
 from .config import DEFAULT_WORKSPACE, NAMED_WORKSPACES
 from .events import Stop
+from .session_entries import Header
 
 _HASH = re.compile(r"[0-9a-f]{64}")
 
@@ -58,6 +61,24 @@ def storage_lock(root: Path, *, exclusive=False):
         os.close(fd)
 
 
+def _owned_record(path: Path, *, workspace: bool) -> bool:
+    try:
+        with private_open(path, "rb") as stream:
+            if path.suffix == ".workspace":
+                data = stream.read()
+                root = Path(os.fsdecode(data))
+                return (not workspace and root.is_absolute() and os.fsencode(root) == data
+                        and ".." not in root.parts and b"\x00" not in data
+                        and hashlib.sha256(data).hexdigest() == path.stem)
+            # A complete header establishes ownership even if later entries are damaged.
+            header = Header.model_validate_json(stream.readline(), strict=True)
+    except (OSError, ValueError):
+        return False
+    return (hashlib.sha256(json.dumps(header.id, ensure_ascii=False).encode()).hexdigest() == path.stem
+            and (header.workspace_id is None or _HASH.fullmatch(header.workspace_id) is not None)
+            and (not workspace or header.workspace_id == path.parent.name))
+
+
 def _clear_records(directory: Path, *, workspace=False) -> bool:
     """Custom storage can share a directory with unrelated files."""
     removed = False
@@ -70,7 +91,17 @@ def _clear_records(directory: Path, *, workspace=False) -> bool:
                 if not any(path.iterdir()):
                     path.rmdir()
         elif (_HASH.fullmatch(path.stem) and path.is_file()
-              and path.suffix in (".workspace", ".jsonl", ".lock")):
+              and path.suffix in (".workspace", ".jsonl") and _owned_record(path, workspace=workspace)):
+            if path.suffix == ".jsonl":
+                lock = path.with_suffix(".lock")
+                try:
+                    with private_open(lock, "rb") as stream:
+                        empty = not stream.read(1)
+                except OSError:
+                    empty = False
+                # Remove the verified session's empty lock first, so a retry can still identify it.
+                if empty:
+                    lock.unlink()
             path.unlink()
             removed = True
     return removed

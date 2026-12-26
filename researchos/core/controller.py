@@ -2,8 +2,9 @@
 
 from pydantic import TypeAdapter, ValidationError
 
-from researchos.contracts import Answer, Plan, Reply, Request, Route
+from researchos.contracts import Answer, Identifier, Plan, Reply, Request, Route
 
+from .catalog import checked_pdf_name
 from .config import Settings
 from .context import SkillContext
 from .events import Observer, Stop
@@ -25,6 +26,11 @@ class Controller:
         return list_sessions(self.settings, self.registry.workspace)
 
     def handle(self, request: Request, *, on_event: Observer | None = None) -> Reply:
+        try:
+            request = Request.model_validate(request, strict=True)
+        except ValidationError:
+            sid = TypeAdapter(Identifier).validate_python(getattr(request, "session_id", None), strict=True)
+            return Reply(session_id=sid, status="error", answer=Answer(markdown="Invalid request."))
         sid = request.session_id
         try:
             session = SessionManager(self.settings, sid, self.registry.workspace, on_event=on_event)
@@ -38,7 +44,7 @@ class Controller:
                     return self._dispatch(session, request)
                 if request.question or request.mode or request.paper_ids:
                     raise Stop("Use /plan to change the request.", "needs_input")
-                if session.state.status in ("planned", "running"):
+                if request.action == "run" and session.state.status in ("planned", "running"):
                     return self._dispatch(session, request)
                 return session.reply()
         except Stop as exc:
@@ -73,7 +79,7 @@ class Controller:
                     if len(prompt) > self.settings.context_budget * CHARS_PER_TOKEN:
                         raise Stop("Please shorten the question to fit the context budget.", "needs_input")
                     return execution.invoke(None, {"prompt": prompt}, TypeAdapter(Route),
-                                            lambda: self.provider.generate(prompt, Route), routing=True)
+                                            lambda text: self.provider.generate(text, Route), routing=True)
 
                 plan = route(request, state.selected, classify, ranked=state.ranked)
                 signature = self._signature(plan)
@@ -84,6 +90,8 @@ class Controller:
                 if state.signature != self._signature(plan):
                     raise Stop("Configuration or skill changed. Create a new plan.")
                 session.close_interrupted_attempt(recover_mutation=True)
+                for paper_id in plan.paper_ids:
+                    checked_pdf_name(self.registry.workspace, paper_id)
                 execution = Execution(session, self.settings)
                 session.remaining()
                 session.approve()
@@ -91,6 +99,8 @@ class Controller:
                 ctx = SkillContext(plan, self.registry, execution, self.provider)
                 skill = self.registry.skills[plan.mode]
                 answer = ctx.validate(skill.execute(plan.model_copy(deep=True), ctx))
+                for paper_id in plan.paper_ids:
+                    checked_pdf_name(self.registry.workspace, paper_id)
                 session.remaining()
                 if answer.verdict == "insufficient":
                     session.end("insufficient", "Insufficient paper evidence.", answer)

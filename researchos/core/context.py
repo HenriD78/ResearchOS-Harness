@@ -43,7 +43,7 @@ class SkillContext:
         # Leave current evidence intact, including page numbers and quotes.
         text = policy + (history if len(history) <= available else "") + task
         return self._execution.invoke(None, {"prompt": text}, TypeAdapter(schema),
-                                      lambda: self._generate(text, schema), optional=optional)
+                                      lambda prompt: self._generate(prompt, schema), optional=optional)
 
     def _generate[T: BaseModel](self, text: str, schema: type[T]) -> T:
         session = self._execution.session
@@ -127,7 +127,7 @@ class SkillContext:
 
             value = self._execution.invoke(
                 name, inputs, spec.result,
-                operation, path=path,
+                operation, path=path, check=lambda result: self._check_result(name, params, result, path),
             )
             if name in SHARED_TOOLS:
                 self._file_versions[path] = value.version
@@ -159,28 +159,43 @@ class SkillContext:
                 if finding.ref not in self._verified or finding.ref.paper_id != paper_id:
                     raise Stop(f"Missing verified evidence for {paper_id}.", "insufficient")
 
+    def _check_result(self, name, args, value, path):
+        if name in SHARED_TOOLS and value.path != path:
+            raise Stop("File tool returned the wrong path.")
+        if name == "search":
+            if len(value) > args.limit or len({p.id for p in value}) != len(value):
+                raise Stop("Search returned an invalid paper list.")
+            if any(self._papers.get(p.id, p) != p for p in value):
+                raise Stop("Search returned inconsistent paper metadata.")
+        elif name == "paper":
+            if value.id != args.paper_id or self._papers.get(value.id, value) != value:
+                raise Stop("Catalog returned the wrong paper.")
+        elif name == "passages":
+            if any(p.paper_id != args.paper.id for p in value):
+                raise Stop("Retrieved passages belong to a different paper.")
+            known = self._passages.union(value)
+            if len(set(value)) > args.k or len(known) != len({(p.paper_id, p.id) for p in known}):
+                raise Stop("Retrieval returned invalid passage identities or count.")
+            if sum(len(p.model_dump_json()) for p in known) > EVIDENCE_TOKENS * CHARS_PER_TOKEN:
+                raise Stop(f"Evidence for {args.paper.id} exceeds the passage budget.", "insufficient")
+        elif name == "compare":
+            if (value.left, value.right) != (args.left, args.right):
+                raise Stop("Comparison changed the submitted findings.")
+
     def _remember(self, name, args, value):
         if name == "search":
             self._papers.update((p.id, p) for p in value)
         elif name == "paper":
-            if value.id != args.paper_id:
-                raise Stop("Catalog returned the wrong paper.")
             self._papers[value.id] = value
         elif name == "passages":
-            if any(p.paper_id != args.paper.id for p in value):
-                raise Stop("Retrieved passages belong to a different paper.")
             if not value and self._plan.mode != "read":
                 raise Stop(f"No evidence for {args.paper.id}.", "insufficient")
             self._passages.update(value)
-            if sum(len(p.model_dump_json()) for p in self._passages) > EVIDENCE_TOKENS * CHARS_PER_TOKEN:
-                raise Stop(f"Evidence for {args.paper.id} exceeds the passage budget.", "insufficient")
         elif name == "check_refs":
             if not value:
                 raise Stop("Citation verification failed.", "insufficient")
             self._verified.update(args.refs)
         elif name == "compare":
-            if (value.left, value.right) != (args.left, args.right):
-                raise Stop("Comparison changed the submitted findings.")
             self._comparison = value
 
     def validate(self, value) -> Answer:

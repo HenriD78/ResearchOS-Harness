@@ -4,6 +4,7 @@ from threading import Event
 from unittest.mock import Mock
 
 import pytest
+from pydantic import ValidationError
 
 from examples.v1.fixtures import PAPERS, plugins
 from researchos.bootstrap import build
@@ -58,6 +59,30 @@ def test_comparison_approval_restart_and_idempotence(settings):
     assert [m.role for m in restored.messages] == ["user", "assistant", "user", "assistant"]
     assert restored.messages[-1].refs == result.answer.refs
     model.generate.assert_not_called()
+
+
+@pytest.mark.parametrize("update", [
+    {"action": "bogus"}, {"question": None}, {"paper_ids": [""]}, {"allowed_tools": ["search"]},
+])
+def test_request_revalidated_before_dispatch(settings, update):
+    items = plugins()
+    search = Mock(return_value=[PAPERS["P01"]])
+    items[0].tools["search"] = search
+    ctl = build(settings, plugins=items)
+    planned = ctl.handle(DISCOVER)
+    invalid = ctl.handle(RUN.model_copy(update=update))
+    assert invalid.status == "error" and "Invalid request" in invalid.answer.markdown
+    assert ctl.handle(TRACE) == planned
+    search.assert_not_called()
+    assert ctl.handle(RUN).status == "done"
+    search.assert_called_once()
+
+
+def test_invalid_session_id_rejected_before_opening_session(settings):
+    ctl = build(settings, plugins=plugins())
+    with pytest.raises(ValidationError):
+        ctl.handle(RUN.model_copy(update={"session_id": ""}))
+    assert not ctl.list_sessions()
 
 
 @pytest.mark.parametrize("matched,missing,status,verdict", [
@@ -207,7 +232,7 @@ def test_checkpoint_replay_after_interrupt(settings):
         ctl.handle(RUN)
     resumed = build(settings, plugins=items)
     latest = resumed.handle(RESUME)
-    assert latest.status == "planned" and latest.events[-1].outcome == "started"
+    assert latest.status == "planned" and latest.events[-1].outcome == "interrupted"
     verify.side_effect = None
     result = resumed.handle(RUN)
     assert result.status == "done"

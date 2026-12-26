@@ -58,7 +58,7 @@ def _summarize(execution: "Execution", provider: ModelProvider, older: list[Conv
     )
     result = None
     if len(prompt) <= settings.context_budget * CHARS_PER_TOKEN:
-        result = execution.summarize(prompt, Summary, lambda: provider.generate(prompt, Summary))
+        result = execution.summarize(prompt, Summary, lambda text: provider.generate(text, Summary))
     if result and len(result.summary) <= limit:
         session.compact(result.summary, first_kept, "model")
     else:
