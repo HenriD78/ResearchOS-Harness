@@ -480,11 +480,11 @@ def test_workspace_entry_points_and_historical_replay(tmp_path, monkeypatch):
 
     # A previous release stored IDs without ctime, short passage IDs and no timing fields.
     log = next(path for path in settings.session_dir.rglob("*.jsonl")
-               if json.loads(path.read_text().splitlines()[0])["id"] == "api")
+               if json.loads(path.read_text(encoding="utf-8").splitlines()[0])["id"] == "api")
     prefix, version, relative = selected.split(":", 2)
     old_selected = f"{prefix}:{version.rsplit('-', 1)[0]}:{relative}"
     old_id = old_selected + "-p2-1"
-    text = log.read_text().replace(replies[0][1].refs[0].passage_id, old_id)
+    text = log.read_text(encoding="utf-8").replace(replies[0][1].refs[0].passage_id, old_id)
     lines = text.replace(selected, old_selected).splitlines()
     entries = [json.loads(line) for line in lines]
     for entry in entries:
@@ -492,7 +492,7 @@ def test_workspace_entry_points_and_historical_replay(tmp_path, monkeypatch):
         entry.pop("reserved_seconds", None)
         if entry.get("plan"):
             entry["signature"] = "previous-version"
-    log.write_text("".join(json.dumps(entry) + "\n" for entry in entries))
+    log.write_text("".join(json.dumps(entry) + "\n" for entry in entries), encoding="utf-8")
     write_pdf(tmp_path / "a.pdf", [["New document."]])
     for action in ("resume", "run"):
         old = build(settings).handle(Request(session_id="api", action=action))

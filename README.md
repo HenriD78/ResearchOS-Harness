@@ -37,6 +37,18 @@ python -m pip install -c requirements.lock -e '.[test]'
 researchos --demo
 ```
 
+On Windows, run these commands in PowerShell. They work without activating
+the virtual environment or enabling symbolic links.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -c requirements.lock -e ".[test]"
+.\.venv\Scripts\python.exe -m researchos.ui.cli --demo
+```
+
+Use `/pdf papers/study.pdf` or `/pdf papers\study.pdf` for workspace PDFs.
+Tests that require creating a symbolic link skip if Windows denies that privilege.
+
 Try these commands in the terminal. The first run streams two scripted claims through
 the reading skill's citation checks. The second compares the two synthetic experiments.
 
@@ -178,6 +190,11 @@ The [controller](researchos/core/controller.py) exposes one Python entry point,
 
 The default budget allows **8 tool attempts**, **3 model calls** and **1 retry** for a transient tool failure.
 Routing and model-generated summaries count toward the model budget.
+
+Each model call has a 180-second limit within 240 seconds of active work.
+Ctrl+C records elapsed time when the session can be saved. After a process crash,
+an unfinished call costs its full time reservation. If an older `config.toml` sets
+`timeout = 300`, remove that override to use the current default and make a fresh plan.
 
 Each session ID identifies one linear conversation under `.researchos/sessions/`.
 Reusing the ID restores the last selected paper and the latest discovery ranking.

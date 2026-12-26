@@ -93,7 +93,7 @@ def test_gemini_requires_key(google):
 
 
 def test_gemini_config_and_no_secrets(google):
-    Path(".env").write_text("GOOGLE_AI_STUDIO = fake-secret\n")
+    Path(".env").write_text("GOOGLE_AI_STUDIO = fake-secret\n", encoding="utf-8")
     generate = google.return_value.aio.models.generate_content
     generate.return_value = Mock(text='{"mode":"read"}', candidates=[Mock(finish_reason="STOP")],
                                  usage_metadata=None)

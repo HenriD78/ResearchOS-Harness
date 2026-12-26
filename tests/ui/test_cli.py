@@ -1,5 +1,5 @@
 from datetime import UTC, datetime
-from io import StringIO
+from io import BytesIO, StringIO, TextIOWrapper
 from unittest.mock import Mock
 
 import pytest
@@ -104,9 +104,9 @@ def test_create_and_reopen_workspace_with_local_papers(tmp_path, monkeypatch):
     }
     assert not cli.controller.list_sessions()
     note = root / "notes/reading-notes.md"
-    note.write_text("My notes")
+    note.write_text("My notes", encoding="utf-8")
     (root / "papers/attention.pdf").touch()
-    cli.dispatch("/pdf papers/attention.pdf")
+    cli.dispatch(r"/pdf papers\attention.pdf")
     cli.dispatch("/read What is attention?")
     assert cli.latest.status == "planned"
     old_sid, old_pdf = cli.sid, cli.pdf
@@ -119,7 +119,7 @@ def test_create_and_reopen_workspace_with_local_papers(tmp_path, monkeypatch):
     assert cli.controller.registry.workspace.snapshot("notes/reading-notes.md") == b"# Reading notes\n"
     with pytest.raises(ValueError, match="already exists"):
         cli.dispatch("/workspace new Attention Study")
-    assert cli.settings.workspace_dir.name == "Retrieval" and note.read_text() == "My notes"
+    assert cli.settings.workspace_dir.name == "Retrieval" and note.read_text(encoding="utf-8") == "My notes"
 
     restarted = Terminal(build_cli(), screen(180))
     restarted.dispatch("/list")
@@ -149,7 +149,7 @@ def test_named_workspace_keeps_demo_mode_and_custom_session_store(tmp_path, monk
     assert not build_cli(settings, workspace=cli.settings.workspace_dir).list_sessions()
 
 
-def test_invalid_workspaces_preserve_active_session(tmp_path, monkeypatch):
+def test_invalid_workspaces_preserve_active_session(tmp_path, monkeypatch, symlink):
     monkeypatch.chdir(tmp_path)
     cli = Terminal(build_cli(), screen())
     cli.dispatch("/read P01 score")
@@ -162,7 +162,7 @@ def test_invalid_workspaces_preserve_active_session(tmp_path, monkeypatch):
     assert not managed.exists()
     other = tmp_path / "other"
     other.mkdir()
-    managed.symlink_to(other, target_is_directory=True)
+    symlink(managed, other)
     with pytest.raises(ValueError, match="linked"):
         cli.dispatch("/workspace new Linked")
     assert not list(other.iterdir())
@@ -189,7 +189,7 @@ def test_list_workspaces_survives_restart_and_marks_active(tmp_path):
     assert "Second project" not in capture.get()
 
 
-def test_list_papers_only_selectable_files_and_preserves_pending_plan(tmp_path):
+def test_list_papers_only_selectable_files_and_preserves_pending_plan(tmp_path, symlink):
     folder = tmp_path / "project"
     for subdir in ("papers", ".hidden", "tests", "private"):
         (folder / subdir).mkdir(parents=True)
@@ -199,8 +199,8 @@ def test_list_papers_only_selectable_files_and_preserves_pending_plan(tmp_path):
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / "other.pdf").touch()
-    (folder / "link.pdf").symlink_to(outside / "other.pdf")
-    (folder / "linked").symlink_to(outside, target_is_directory=True)
+    symlink(folder / "link.pdf", outside / "other.pdf", optional=True)
+    symlink(folder / "linked", outside, optional=True)
     (folder / "hard.pdf").hardlink_to(outside / "other.pdf")
     ctl = build_cli(Settings(session_dir=folder / "private"), workspace=folder)
     cli = Terminal(ctl, screen())
@@ -320,7 +320,8 @@ def test_pdf_completion_tracks_active_workspace(tmp_path, monkeypatch):
         def choices(text):
             return list(cli.prompt.session.completer.get_completions(Document(text), None))
 
-        assert [c.text for c in choices("/pdf papers/")] == ["papers/a paper.PDF", "papers/b.pdf"]
+        for prefix in ("/pdf papers/", "/pdf papers\\"):
+            assert [c.text for c in choices(prefix)] == ["papers/a paper.PDF", "papers/b.pdf"]
         match, = choices("/pdf PAPERS/A P")
         assert (match.text, match.start_position) == ("papers/a paper.PDF", -10)
         assert [c.text for c in choices("/pdf A P")] == ["papers/a paper.PDF"]
@@ -347,7 +348,8 @@ def test_pdf_completion_tracks_active_workspace(tmp_path, monkeypatch):
         (cli.settings.workspace_dir / "papers/new.pdf").touch()
         assert [c.text for c in choices("/pdf papers/")] == ["papers/new.pdf"]
         cli.dispatch("/workspace open Attention")
-        assert [c.text for c in choices("/pdf papers/")] == ["papers/a paper.PDF", "papers/b.pdf"]
+        for prefix in ("/pdf papers/", "/pdf papers\\"):
+            assert [c.text for c in choices(prefix)] == ["papers/a paper.PDF", "papers/b.pdf"]
 
 
 def test_contextual_command_arguments(tmp_path, monkeypatch):
@@ -467,6 +469,17 @@ def test_picker_and_shortcuts():
         assert prompt.read("test") == "/new"
 
 
+def test_redirected_cli_output_uses_utf8(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.stdin", StringIO("/exit\n"))
+    data = BytesIO()
+    output = TextIOWrapper(data, encoding="cp1252")
+    monkeypatch.setattr("sys.stdout", output)
+    main(["--demo"])
+    output.flush()
+    assert "▄▄▄▄" in data.getvalue().decode("utf-8")
+
+
 def test_offline_entry_point(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("researchos.demo.sleep", lambda _: None)
@@ -536,7 +549,7 @@ def test_plan_approval_buttons(label, result, monkeypatch):
         assert prompt.read("test", approval=True) == result
 
 
-def test_pdf_selection_and_approval(tmp_path):
+def test_pdf_selection_and_approval(tmp_path, symlink):
     folder = tmp_path / "papers"
     folder.mkdir()
     settings = Settings(session_dir=tmp_path / "sessions")
@@ -545,7 +558,7 @@ def test_pdf_selection_and_approval(tmp_path):
     cli = Terminal(ctl, screen())
     (folder / "test.pdf").touch()
     (folder / "other.pdf").touch()
-    (folder / "link.pdf").symlink_to(folder / "test.pdf")
+    symlink(folder / "link.pdf", folder / "test.pdf", optional=True)
     for path in ("../outside.pdf", str(folder / "test.pdf"), "link.pdf", ".hidden.pdf", "test.md"):
         with pytest.raises(Stop):
             cli.dispatch("/pdf " + path)
@@ -609,14 +622,14 @@ def test_live_pdf_and_resume_with_scripted_model(tmp_path):
     assert cli.latest.plan.paper_ids == [selected]
 
 
-def test_listing_ignores_invalid_logs_and_preserves_partial_tails(tmp_path):
+def test_listing_ignores_invalid_logs_and_preserves_partial_tails(tmp_path, symlink):
     controller = build_cli(Settings(session_dir=tmp_path))
     controller.handle(Request(session_id="test", action="plan", question="/read paper"))
     path, = tmp_path.glob("*.jsonl")
     before = path.read_bytes() + b'{"'
     path.write_bytes(before)
-    (tmp_path / "bad.jsonl").write_text("bad")
-    (tmp_path / "other.jsonl").symlink_to(path)
+    (tmp_path / "bad.jsonl").write_text("bad", encoding="utf-8")
+    symlink(tmp_path / "other.jsonl", path, optional=True)
     assert [s.id for s in controller.list_sessions()] == ["test"]
     assert path.read_bytes() == before
 

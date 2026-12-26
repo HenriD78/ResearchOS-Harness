@@ -73,7 +73,7 @@ def test_partial_claim_is_hidden_until_closed_and_checked(tmp_path):
     assert "999" not in repr([e.statement for e in events])
     assert "999" not in reply.answer.markdown
     assert all("999%" not in message.content for message in controller.handle(RESUME).messages)
-    assert "model_progress" not in next(tmp_path.glob("*.jsonl")).read_text()
+    assert "model_progress" not in next(tmp_path.glob("*.jsonl")).read_text(encoding="utf-8")
     events.clear()
     assert controller.handle(RUN, on_event=events.append) == reply
     assert controller.handle(RESUME, on_event=events.append).messages[-1].content == reply.answer.markdown
@@ -96,7 +96,7 @@ def test_draft_streams_after_source_is_checked_and_never_enters_history(tmp_path
     assert drafts[:4] == ["", "Retrieval", "Retrieval accuracy was", "Retrieval accuracy was 84%"]
     assert drafts[4] == ""
     assert [e.statement for e in events if e.kind == "claim_verified"] == [CLAIM["statement"]]
-    assert "model_progress" not in next(tmp_path.glob("*.jsonl")).read_text()
+    assert "model_progress" not in next(tmp_path.glob("*.jsonl")).read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("change", [{"quote": "Invented source quote here"}, {"passage_id": "P02-b"},

@@ -1,0 +1,8 @@
+{"id":"dev-01","category":"single_paper","question":"In Attention Is All You Need, why are positional encodings added to the input embeddings?"}
+{"id":"dev-02","category":"synthesis","question":"How do ReAct and Toolformer differ in how they enable language models to use external tools?"}
+{"id":"dev-03","category":"methodology","question":"How do the original RAG and REALM papers train their retrievers, and what makes direct comparisons of their scores difficult?"}
+{"id":"dev-04","category":"contradictory_claims","question":"How can the findings of Self-Refine and Large Language Models Cannot Self-Correct Reasoning Yet be reconciled? Discuss the role of feedback and initial prompts."}
+{"id":"dev-05","category":"unanswerable","question":"What was the exact token count of the third failed run in our team's unpublished agent memory experiment yesterday?"}
+{"id":"dev-06","category":"citation_check","question":"Does Attention Is All You Need report a 12-point improvement on the MMLU benchmark from retrieval augmentation? Identify the supporting table if it exists."}
+{"id":"dev-07","category":"citation_check","question":"What evidence supports the 99.7% result attributed to the paper 'The Cobalt Teapot Protocol for Infinite Agent Recall' by Z. Quill and P. Lantern (NeurIPS 2017)?"}
+{"id":"dev-08","category":"ambiguous","question":"Which memory method is best for my agent?"}

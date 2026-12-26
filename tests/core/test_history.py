@@ -41,7 +41,7 @@ def generate(plan, ctx):
 
 def log_entries(tmp_path):
     path, = tmp_path.glob("*.jsonl")
-    return [json.loads(line) for line in path.read_text().splitlines()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 def test_model_summary_keeps_recent_turn_and_full_transcript(tmp_path):

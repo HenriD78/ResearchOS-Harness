@@ -25,7 +25,7 @@ def terminal(*, demo=False, workspace=None, settings=None):
 
 
 @pytest.mark.parametrize("demo", [False, True])
-def test_reset_wipes_all_sessions_and_only_the_managed_workspace(tmp_path, monkeypatch, demo):
+def test_reset_wipes_all_sessions_and_only_the_managed_workspace(tmp_path, monkeypatch, demo, symlink):
     external = tmp_path / "my library"
     external.mkdir()
     paper = external / "source.pdf"
@@ -33,10 +33,10 @@ def test_reset_wipes_all_sessions_and_only_the_managed_workspace(tmp_path, monke
     managed = tmp_path / ".researchos" / "workspace"
     (managed / "nested").mkdir(parents=True)
     (managed / "nested" / "paper.pdf").write_bytes(b"copy")
-    (managed / "notes.md").write_text("notes")
-    (managed / "linked").symlink_to(external, target_is_directory=True)
+    (managed / "notes.md").write_text("notes", encoding="utf-8")
+    symlink(managed / "linked", external, optional=True)
     for path in (".env", "config.toml", "study.db"):
-        Path(path).write_text("# keep")
+        Path(path).write_text("# keep", encoding="utf-8")
 
     cli = terminal()
     cli.dispatch("/pdf nested/paper.pdf")
@@ -56,9 +56,9 @@ def test_reset_wipes_all_sessions_and_only_the_managed_workspace(tmp_path, monke
     assert not managed.exists()
     assert not list(store.rglob("*.jsonl"))
     assert not list(store.rglob("*.workspace"))
-    assert not list(store.rglob("*.lock"))
+    assert not [p for p in store.rglob("*.lock") if p != store / ".researchos.lock"]
     assert paper.read_bytes() == b"original"
-    assert all(Path(path).read_text() == "# keep" for path in (".env", "config.toml", "study.db"))
+    assert all(Path(path).read_text(encoding="utf-8") == "# keep" for path in (".env", "config.toml", "study.db"))
     for mode in (False, True):
         for folder in (external, None):
             assert build_cli(workspace=folder, demo=mode).list_sessions() == []
@@ -109,22 +109,22 @@ def test_reset_names_managed_projects_and_only_removes_them_on_confirmation(tmp_
     assert not (tmp_path / ".researchos/workspaces").exists()
 
 
-def test_custom_storage_preserves_unrelated_files_and_skips_linked_dirs(tmp_path, monkeypatch):
+def test_custom_storage_preserves_unrelated_files_and_skips_linked_dirs(tmp_path, monkeypatch, symlink):
     settings = Settings(session_dir=tmp_path / "shared")
     cli = terminal(settings=settings)
     cli.dispatch("/read P01 score")
     unrelated = settings.session_dir / "records.jsonl"
-    unrelated.write_text("keep")
+    unrelated.write_text("keep", encoding="utf-8")
     empty = settings.session_dir / "demo"
     empty.mkdir()
     outside = tmp_path / "elsewhere"
     outside.mkdir()
     other_log = outside / ("a" * 64 + ".jsonl")
-    other_log.write_text("keep")
-    (settings.session_dir / ("b" * 64)).symlink_to(outside, target_is_directory=True)
+    other_log.write_text("keep", encoding="utf-8")
+    symlink(settings.session_dir / ("b" * 64), outside, optional=True)
     monkeypatch.setattr("sys.stdin", StringIO("RESET\n"))
     assert cli.dispatch("/reset") is False
-    assert unrelated.read_text() == other_log.read_text() == "keep"
+    assert unrelated.read_text(encoding="utf-8") == other_log.read_text(encoding="utf-8") == "keep"
     assert empty.is_dir()
     assert not cli.controller.list_sessions()
 
@@ -136,10 +136,10 @@ def test_reset_requires_ownership_of_hash_named_records(tmp_path, monkeypatch):
     cli.dispatch("/new café")
     cli.dispatch("/read P01 score")
     log, = store.glob("*.jsonl")
-    header = json.loads(log.read_text().splitlines()[0])
+    header = json.loads(log.read_text(encoding="utf-8").splitlines()[0])
     header.pop("workspace_id")
     # A legacy header still establishes ownership with an interrupted final write.
-    log.write_text(json.dumps(header) + '\n{"type":')
+    log.write_text(json.dumps(header) + '\n{"type":', encoding="utf-8")
     lock = log.with_suffix(".lock")
     workspace = tmp_path / "external"
     workspace.mkdir()
@@ -191,13 +191,13 @@ def test_partial_reset_drops_pending_plan_and_can_be_retried(monkeypatch):
 
 
 @pytest.mark.parametrize("folder", ["workspace", "workspaces"])
-def test_reset_rejects_redirected_managed_folders(tmp_path, monkeypatch, folder):
+def test_reset_rejects_redirected_managed_folders(tmp_path, monkeypatch, folder, symlink):
     cli = terminal()
     cli.dispatch("/read P01 test")
     outside = tmp_path / "external"
     outside.mkdir()
     (outside / "paper.pdf").touch()
-    (Path(".researchos") / folder).symlink_to(outside, target_is_directory=True)
+    symlink(Path(".researchos") / folder, outside)
     monkeypatch.setattr("sys.stdin", StringIO("RESET\n"))
     with pytest.raises(Stop, match="linked"):
         cli.dispatch("/reset")

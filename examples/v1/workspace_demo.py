@@ -61,8 +61,8 @@ def main():
         other, _ = run(settings, second, "discovery", "discover", [], "Find papers in other project", save)
 
         assert discovery.handle(Request(session_id="discovery", action="run")) == saved
-        assert (first / "notes/discovery.md").read_text().endswith("Status: Reviewed\n")
-        assert (second / "notes/discovery.md").read_text().endswith("Status: Pending\n")
+        assert (first / "notes/discovery.md").read_text(encoding="utf-8").endswith("Status: Reviewed\n")
+        assert (second / "notes/discovery.md").read_text(encoding="utf-8").endswith("Status: Pending\n")
         assert (first / "reports/comparison.md").is_file()
         assert len(reading.handle(Request(session_id="reading", action="resume")).messages) == 4
         assert discovery.handle(Request(session_id="discovery", action="resume")).messages != (

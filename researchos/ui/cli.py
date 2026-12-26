@@ -194,6 +194,7 @@ class Terminal:
         if not arg:
             raise ValueError("Use /pdf <workspace-relative path>, for example /pdf papers/my paper.pdf")
         relative = arg[1:-1] if len(arg) > 1 and arg[0] in ("'", '"') and arg[-1] == arg[0] else arg
+        relative = relative.replace("\\", "/")
         self.pdf = pdf_id(self.controller.registry.workspace, relative)
         self.info(f"Selected {relative} · Ask a question with /read.", render.ACCENT)
 
@@ -348,6 +349,9 @@ class Terminal:
 
 
 def main(argv=None):
+    # Windows pipes can default to a code page that cannot encode the terminal UI.
+    if not sys.stdout.isatty() and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(prog="researchos", description="ResearchOS · local research terminal")
     parser.add_argument("--workspace", type=Path, help="existing research folder")
     parser.add_argument("--demo", action="store_true", help="use isolated offline synthetic examples")

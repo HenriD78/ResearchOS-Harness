@@ -69,6 +69,8 @@ class CommandCompleter(Completer):
                     if command in ("/pdf", "/workspace open") and prefix.startswith(("'", '"')):
                         quote = prefix[0]
                     query = (prefix[1:].removesuffix(quote) if quote else prefix).casefold()
+                    if command == "/pdf":
+                        query = query.replace("\\", "/")
                     for text, tip in self.argument_choices(command):
                         match = text.casefold().startswith(query)
                         if command == "/resume":

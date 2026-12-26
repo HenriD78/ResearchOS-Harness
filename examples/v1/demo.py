@@ -12,7 +12,7 @@ from .fixtures import HERE, plugins
 
 
 def main():
-    request = Request.model_validate_json((HERE / "request.json").read_text())
+    request = Request.model_validate_json((HERE / "request.json").read_text(encoding="utf-8"))
     with TemporaryDirectory() as root:
         harness = build(Settings(session_dir=Path(root)), plugins=plugins())
         for req in (request, Request(session_id=request.session_id, action="run")):

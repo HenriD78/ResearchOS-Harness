@@ -33,7 +33,7 @@ def test_missing_reader_reports_install_command(tmp_path, monkeypatch):
 
 def test_demo_missing_reader_shows_hint_without_traceback():
     code = "import sys; sys.modules['pymupdf'] = None; from examples.reading.demo import main; main()"
-    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    result = subprocess.run([sys.executable, "-X", "utf8", "-c", code], capture_output=True, encoding="utf-8")
     assert result.returncode != 0
     assert "PyMuPDF" in result.stderr and ".[reading]" in result.stderr
     assert "Traceback" not in result.stderr

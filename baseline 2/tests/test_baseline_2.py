@@ -34,7 +34,7 @@ def passage(key):
 @pytest.fixture
 def connection(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    Path("papers.jsonl").write_text("\n".join(json.dumps(passage(k)) for k in "abc"))
+    Path("papers.jsonl").write_text("\n".join(json.dumps(passage(k)) for k in "abc"), encoding="utf-8")
     with patch("researchos.llm.ollama.HTTPConnection") as factory:
         yield factory.return_value
         assert all(call.args[0] == "127.0.0.1" for call in factory.call_args_list)
@@ -42,8 +42,8 @@ def connection(tmp_path, monkeypatch):
 
 def results():
     directory, = Path("results").glob("baseline_2_*")
-    records = [json.loads(line) for line in (directory / "results.jsonl").read_text().splitlines()]
-    with (directory / "summary.csv").open(newline="") as summary:
+    records = [json.loads(line) for line in (directory / "results.jsonl").read_text(encoding="utf-8").splitlines()]
+    with (directory / "summary.csv").open(newline="", encoding="utf-8") as summary:
         return records, list(csv.DictReader(summary))
 
 
@@ -85,7 +85,7 @@ def test_fixed_cosine_search_and_one_generation(connection, capsys):
 def test_batch_reuses_index_and_continues_after_failures(connection):
     Path("batch.jsonl").write_text("\n".join(
         json.dumps({"question": q, "gold": "private"}) for q in ["First", "Second", "Third", "Last"]
-    ))
+    ), encoding="utf-8")
     connection.getresponse.side_effect = [
         tags(), tags(), response(embeddings=[[1, 0], [0, 1], [-1, 0]]),
         response(embeddings=[[1, 0]]), reply("Cut off", "length"),
@@ -107,7 +107,7 @@ def test_batch_reuses_index_and_continues_after_failures(connection):
 
 @pytest.mark.parametrize("bad", ["", "{", "[]", "{}", '{"text":3}', json.dumps(passage("a"))])
 def test_bad_corpus_rejected_before_inference(connection, bad):
-    Path("bad.jsonl").write_text(json.dumps(passage("a")) + "\n" + bad if bad else "")
+    Path("bad.jsonl").write_text(json.dumps(passage("a")) + "\n" + bad if bad else "", encoding="utf-8")
     with pytest.raises(SystemExit) as exc:
         main(["--question", "Q", "--corpus", "bad.jsonl"])
     assert exc.value.code == 2
@@ -157,5 +157,7 @@ def test_development_data():
     assert len({p.paper_id for p in papers}) == 30
     assert all(p.authors for p in papers)
     assert all(p.source.startswith("https://arxiv.org/abs/" + p.paper_id + "v") for p in papers)
-    data = Path(__file__).resolve().parents[1] / "data/dev_questions.jsonl"
+    project = Path(__file__).resolve().parents[1]
+    data = project / "data/dev_questions.jsonl"
+    assert data.read_bytes() == (project.parent / "baseline 1/data/dev_questions.jsonl").read_bytes()
     assert len(load_questions(data)) == 8

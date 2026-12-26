@@ -22,7 +22,7 @@ from .session_entries import (
     OperationEnd, OperationStart, RunEnd,
 )
 from .tools.types import MutationIntent
-from .storage import private_open, storage_lock
+from .storage import file_lock, private_open, storage_lock
 from .workspace import Workspace, digest
 
 
@@ -310,22 +310,10 @@ class SessionManager:
             finally:
                 self._writing = False
 
-    @contextmanager
     def _session_lock(self):
         self.workspace.session_dir.mkdir(mode=0o700, exist_ok=True)
         self.path.parent.mkdir(mode=0o700, exist_ok=True)
-        with private_open(self.path.with_suffix(".lock"), "a+b") as lock:
-            try:
-                if os.name == "nt":
-                    import msvcrt
-                    lock.seek(0)
-                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-                else:
-                    import fcntl
-                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except OSError:
-                raise Stop("Session busy. Inspect the trace or try again later.") from None
-            yield
+        return file_lock(self.path.with_suffix(".lock"), "Session busy. Inspect the trace or try again later.")
 
     def load(self):
         self.state = SessionState()

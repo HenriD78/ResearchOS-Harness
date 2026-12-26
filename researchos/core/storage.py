@@ -37,28 +37,67 @@ def private_open(path: Path, mode: str):
     return open(path, mode, opener=opener)
 
 
+if os.name == "nt":
+    import ctypes
+    import msvcrt
+    from ctypes.wintypes import DWORD, HANDLE
+
+    class _Overlapped(ctypes.Structure):
+        _fields_ = [("Internal", ctypes.c_size_t), ("InternalHigh", ctypes.c_size_t),
+                    ("Offset", DWORD), ("OffsetHigh", DWORD), ("hEvent", HANDLE)]
+
+    _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _LOCKFILE_FAIL_IMMEDIATELY = 1
+    _LOCKFILE_EXCLUSIVE_LOCK = 2
+
+
+@contextmanager
+def _locked(fd: int, busy: str, *, exclusive: bool):
+    if os.name == "nt":
+        # The CRT's LK_NBRLCK is exclusive too. LockFileEx supports shared readers.
+        handle = HANDLE(msvcrt.get_osfhandle(fd))
+        offset = ctypes.byref(_Overlapped())
+        flags = _LOCKFILE_FAIL_IMMEDIATELY | (_LOCKFILE_EXCLUSIVE_LOCK if exclusive else 0)
+        if not _kernel32.LockFileEx(handle, flags, 0, 1, 0, offset):
+            if ctypes.get_last_error() == 33:  # ERROR_LOCK_VIOLATION
+                raise Stop(busy)
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            yield
+        finally:
+            if not _kernel32.UnlockFileEx(handle, 0, 1, 0, offset):
+                raise ctypes.WinError(ctypes.get_last_error())
+    else:
+        import fcntl
+        mode = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
+        try:
+            fcntl.flock(fd, mode | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Stop(busy) from None
+        yield
+
+
+@contextmanager
+def file_lock(path: Path, busy: str, *, exclusive=True):
+    with private_open(path, "a+b") as lock, _locked(lock.fileno(), busy, exclusive=exclusive):
+        yield
+
+
 @contextmanager
 def storage_lock(root: Path, *, exclusive=False):
     """Keep independent sessions concurrent while excluding a reset across both modes."""
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    busy = "ResearchOS storage is busy. Wait for active work to finish and try again."
     if os.name == "nt":
-        import msvcrt
-        fd = os.open(root / ".researchos.lock", os.O_RDWR | os.O_CREAT, 0o600)
+        with file_lock(root.resolve() / ".researchos.lock", busy, exclusive=exclusive):
+            yield
     else:
-        import fcntl
         fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
-    try:
         try:
-            if os.name == "nt":
-                msvcrt.locking(fd, msvcrt.LK_NBLCK if exclusive else msvcrt.LK_NBRLCK, 1)
-            else:
-                mode = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
-                fcntl.flock(fd, mode | fcntl.LOCK_NB)
-        except OSError:
-            raise Stop("ResearchOS storage is busy. Wait for active work to finish and try again.") from None
-        yield
-    finally:
-        os.close(fd)
+            with _locked(fd, busy, exclusive=exclusive):
+                yield
+        finally:
+            os.close(fd)
 
 
 def _owned_record(path: Path, *, workspace: bool) -> bool:

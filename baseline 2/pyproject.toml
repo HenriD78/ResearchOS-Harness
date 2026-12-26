@@ -13,8 +13,12 @@ license-files = ["LICENSE"]
 [project.optional-dependencies]
 test = ["pytest>=8"]
 
-[tool.setuptools.packages.find]
-include = ["researchos*"]
+[tool.setuptools]
+packages = ["researchos", "researchos.baseline_2", "researchos.llm", "researchos.evaluation"]
+
+[tool.setuptools.package-dir]
+"researchos.llm" = "../baseline 1/researchos/llm"
+"researchos.evaluation" = "../baseline 1/researchos/evaluation"
 
 [tool.setuptools.package-data]
 "researchos.baseline_2" = ["prompt.txt", "corpus.jsonl"]

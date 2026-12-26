@@ -56,7 +56,7 @@ def test_registration_plans_and_shared_conversations(folders):
     assert not list(left.iterdir())
     first = run(ctl)
     assert first.status == "done"
-    assert (left / "notes/review.md").read_text() == "Status: Pending"
+    assert (left / "notes/review.md").read_text(encoding="utf-8") == "Status: Pending"
 
     def update(plan, ctx):
         note = ctx.call("read", path="notes/review.md")
@@ -67,14 +67,14 @@ def test_registration_plans_and_shared_conversations(folders):
     ctl = app(settings, left, update)
     second = run(ctl, "s2")
     assert second.status == "done"
-    assert (left / "notes/review.md").read_text() == "Status: Reviewed"
+    assert (left / "notes/review.md").read_text(encoding="utf-8") == "Status: Reviewed"
     assert ctl.handle(request("s1", "run")) == first
     assert len(ctl.handle(request("s2", "resume")).messages) == 4
     other = app(settings, right, save)
     assert other.handle(request("s1", "resume")).status == "needs_input"
     assert run(other).status == "done"
-    assert (right / "notes/review.md").read_text() == "Status: Pending"
-    assert (left / "notes/review.md").read_text() == "Status: Reviewed"
+    assert (right / "notes/review.md").read_text(encoding="utf-8") == "Status: Pending"
+    assert (left / "notes/review.md").read_text(encoding="utf-8") == "Status: Reviewed"
     assert all(e.path == "notes/review.md" for e in second.events if e.kind == "tool")
     assert "Status: Pending" not in second.model_dump_json()
     assert len(list(settings.session_dir.glob("*/*.jsonl"))) == 6
@@ -91,24 +91,26 @@ def test_registration_plans_and_shared_conversations(folders):
     ("read", {"path": "escape/secret.md"}),
     ("read", {"path": "linked.md"}),
 ])
-def test_file_boundary(folders, name, args):
+def test_file_boundary(folders, name, args, symlink):
     settings, left, right = folders
-    (right / "secret.md").write_text("private")
-    (left / "escape").symlink_to(right, target_is_directory=True)
-    (left / "linked.md").symlink_to(right / "secret.md")
+    (right / "secret.md").write_text("private", encoding="utf-8")
+    if args["path"] == "escape/secret.md":
+        symlink(left / "escape", right)
+    elif args["path"] == "linked.md":
+        symlink(left / "linked.md", right / "secret.md")
     ctl = app(settings, left, lambda p, c: c.call(name, **args))
     reply = run(ctl)
     assert reply.status == "error"
     assert any(e.kind == "blocked" for e in reply.events)
     assert not any(e.kind == "tool" for e in reply.events)
-    assert (right / "secret.md").read_text() == "private"
+    assert (right / "secret.md").read_text(encoding="utf-8") == "private"
 
 
 def test_read_ranges_and_overwrite(folders):
     settings, left, _ = folders
     (left / "notes.csv").write_bytes(b"a,b\r\n1,2\r\n3,4\r\n")
-    (left / "large.md").write_text("é" * 40000)
-    (left / "data.json").write_text('{"value":3}')
+    (left / "large.md").write_text("é" * 40000, encoding="utf-8")
+    (left / "data.json").write_text('{"value":3}', encoding="utf-8")
 
     def execute(plan, ctx):
         assert ctx.call("read", path="notes.csv", start_line=2, end_line=2).content == "1,2\r\n"
@@ -123,7 +125,7 @@ def test_read_ranges_and_overwrite(folders):
 
     assert run(app(settings, left, execute)).status == "done"
     assert (left / "notes.csv").read_bytes() == b"a,b\r\n5,6\r\n3,4\r\n"
-    assert (left / "data.json").read_text() == "{}"
+    assert (left / "data.json").read_text(encoding="utf-8") == "{}"
 
 
 @pytest.mark.parametrize("name,args", [
@@ -134,10 +136,10 @@ def test_read_ranges_and_overwrite(folders):
 def test_rejected_mutation_preserves_file(folders, name, args):
     settings, left, _ = folders
     path = left / "note.md"
-    path.write_text("repeat repeat")
+    path.write_text("repeat repeat", encoding="utf-8")
     ctl = app(settings, left, lambda p, c: c.call(name, path=path.name, **args))
     assert run(ctl).status == "needs_input"
-    assert path.read_text() == "repeat repeat"
+    assert path.read_text(encoding="utf-8") == "repeat repeat"
 
 
 @pytest.mark.parametrize("committed,conflict", [(True, False), (False, False), (False, True)])
@@ -147,7 +149,7 @@ def test_interrupted_edit(folders, monkeypatch, committed, conflict):
         # A committed effect can be recovered even when no attempts remain.
         settings = settings.model_copy(update={"max_tool_attempts": 1})
     path = left / "note.md"
-    path.write_text("old")
+    path.write_text("old", encoding="utf-8")
     # The replacement still contains the original passage, so a duplicate edit is observable.
     def execute(plan, ctx):
         ctx.call("edit", path="note.md", old_text="old", new_text="old extra")
@@ -167,14 +169,14 @@ def test_interrupted_edit(folders, monkeypatch, committed, conflict):
         with pytest.raises(KeyboardInterrupt):
             ctl.handle(request("s1", "run"))
     if conflict:
-        path.write_text("someone else's change")
+        path.write_text("someone else's change", encoding="utf-8")
     ctl = app(settings, left, execute)
     result = ctl.handle(request("s1", "run"))
     assert result.status == ("error" if conflict else "done")
-    assert path.read_text() == ("someone else's change" if conflict else "old extra")
+    assert path.read_text(encoding="utf-8") == ("someone else's change" if conflict else "old extra")
     assert ctl.handle(request("s1", "run")) == result
     log, = settings.session_dir.glob("*/*.jsonl")
-    records = [json.loads(line) for line in log.read_text().splitlines()]
+    records = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
     assert len([e for e in records if e["type"] == "file_mutation"]) == 1
     assert [e.outcome for e in result.events if e.kind == "tool"] == (
         ["ok"] if committed else ["interrupted", "failed" if conflict else "ok"])
@@ -183,7 +185,7 @@ def test_interrupted_edit(folders, monkeypatch, committed, conflict):
 def test_version_conflict_between_conversations(folders):
     settings, left, _ = folders
     path = left / "note.md"
-    path.write_text("old")
+    path.write_text("old", encoding="utf-8")
     read, proceed = Event(), Event()
 
     def delayed(plan, ctx):
@@ -206,7 +208,7 @@ def test_version_conflict_between_conversations(folders):
             proceed.set()
         reply = future.result()
     assert reply.status == "error" and "changed since" in reply.answer.markdown
-    assert path.read_text() == "old first"
+    assert path.read_text(encoding="utf-8") == "old first"
 
 
 def test_pdf_page(folders):
@@ -250,13 +252,13 @@ def test_old_default_conversation_and_pending_permission_change(tmp_path):
     assert ctl.handle(request("pending")).status == "planned"
     # A previous release wrote root-level session files without workspace identity.
     for path in tmp_path.glob("*.jsonl"):
-        entries = [json.loads(line) for line in path.read_text().splitlines()]
+        entries = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
         entries[0].pop("workspace_id")
         for entry in entries:
             if entry.get("plan"):
                 entry["plan"]["allowed_tools"] = [
                     tool for tool in entry["plan"]["allowed_tools"] if tool not in SHARED_TOOLS]
-        path.write_text("".join(json.dumps(entry) + "\n" for entry in entries))
+        path.write_text("".join(json.dumps(entry) + "\n" for entry in entries), encoding="utf-8")
     restored = build(settings, plugins=plugins(), model=Mock())
     old = restored.handle(request("done", "run"))
     assert old.status == "done" and old.answer == completed.answer and old.events == completed.events
@@ -265,7 +267,7 @@ def test_old_default_conversation_and_pending_permission_change(tmp_path):
     assert pending.status == "error" and "new plan" in pending.answer.markdown
 
 
-def test_both_modes_protect_the_entire_session_tree(folders):
+def test_both_modes_protect_the_entire_session_tree(folders, symlink):
     from researchos.bootstrap import build_cli
     from researchos.core.events import Stop
 
@@ -273,7 +275,7 @@ def test_both_modes_protect_the_entire_session_tree(folders):
     private = left / "private"
     private.mkdir()
     alias = right / "sessions"
-    alias.symlink_to(private, target_is_directory=True)
+    symlink(alias, private)
     settings = Settings(session_dir=alias, workspace_dir=left)
     controllers = [build_cli(settings, demo=demo) for demo in (False, True)]
     for controller in controllers:
@@ -319,7 +321,7 @@ def test_private_permissions_and_writer_reopen(folders):
 
 
 @pytest.mark.parametrize("kind", ["symlink", "hardlink", "fifo", "lock"])
-def test_unsafe_session_files_are_rejected(tmp_path, kind):
+def test_unsafe_session_files_are_rejected(tmp_path, kind, symlink):
     import os
 
     settings = Settings(session_dir=tmp_path)
@@ -336,7 +338,7 @@ def test_unsafe_session_files_are_rejected(tmp_path, kind):
     elif kind == "hardlink":
         path.hardlink_to(target)
     else:
-        path.symlink_to(target)
+        symlink(path, target)
     if kind != "lock":
         assert ctl.handle(request("s", "resume")).status == "error"
         assert not ctl.list_sessions()

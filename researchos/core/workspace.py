@@ -4,14 +4,13 @@ import hashlib
 import os
 import stat
 import unicodedata
-from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 from . import deadline
 from .config import DEFAULT_WORKSPACE, NAMED_WORKSPACES, Settings
 from .events import Stop
-from .storage import private_open, storage_lock
+from .storage import file_lock, storage_lock
 
 TEXT_SUFFIXES = {".txt", ".md", ".markdown", ".csv", ".tsv", ".json", ".jsonl", ".rst", ".tex"}
 PROTECTED_NAMES = {"agents.md", "skill.md", "config.json", "credentials.json", "secrets.json",
@@ -89,7 +88,7 @@ class Workspace:
                 for relative, heading in STARTER_FILES.items():
                     path = root / relative
                     path.parent.mkdir(exist_ok=True)
-                    path.write_text(heading, encoding="utf-8")
+                    path.write_text(heading, encoding="utf-8", newline="\n")
                 root.rename(folder)
         return folder
 
@@ -133,7 +132,8 @@ class Workspace:
         papers = []
         for folder, directories, files in self.root.walk():
             directories[:] = [name for name in directories
-                              if _allowed_part(name) and not self._in_storage(folder / name)]
+                              if _allowed_part(name) and not (folder / name).is_junction()
+                              and not self._in_storage(folder / name)]
             for name in files:
                 if not name.lower().endswith(".pdf"):
                     continue
@@ -190,7 +190,6 @@ class Workspace:
         except OSError:
             raise Stop("Cannot read the workspace file.") from None
 
-    @contextmanager
     def lock(self, relative: str):
         """One lock per path, across controllers and sessions sharing this folder."""
         if self.root.resolve() != self.root:
@@ -205,18 +204,7 @@ class Workspace:
         path = directory / (key + ".lock")
         if path.is_symlink():
             raise Stop("Invalid workspace lock.")
-        with private_open(path, "a+b") as lock:
-            try:
-                if os.name == "nt":
-                    import msvcrt
-                    lock.seek(0)
-                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-                else:
-                    import fcntl
-                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except OSError:
-                raise Stop("Workspace file is busy. Create a new plan.") from None
-            yield
+        return file_lock(path, "Workspace file is busy. Create a new plan.")
 
     def commit(self, relative: str, data: bytes, before: str | None):
         target = self.path(relative, writing=True)

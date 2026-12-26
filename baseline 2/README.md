@@ -15,8 +15,9 @@ query rewriting, live search, conversation history or citation verification.
 Use Python 3.12 or later and a local Ollama server with `qwen3.5:4b` and
 `nomic-embed-text:latest` installed. The CLI uses the Python standard library,
 checks both tags on loopback, rejects cloud models and never downloads models
-or papers. Keep both baseline directories together. Relative symlinks share
-the development data, client, evaluation helpers and license with Baseline 1.
+or papers. Keep both baseline directories together. The source checkout imports
+the client and evaluation helpers from Baseline 1 without symbolic links.
+The offline tests check that both baselines use identical development questions.
 
 If you need to start Ollama, run this in another terminal.
 

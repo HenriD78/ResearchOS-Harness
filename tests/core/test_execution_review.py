@@ -36,7 +36,7 @@ def test_resource_validation_precedes_successful_checkpoint(tmp_path, tool, owne
     assert reply.status == "error"
     assert [e.outcome for e in reply.events if e.tool == tool] == ["failed"]
     path, = tmp_path.glob("*.jsonl")
-    records = [json.loads(line) for line in path.read_text().splitlines()]
+    records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
     entry, = [r for r in records if r["type"] == "operation_end" and r["event"]["tool"] == tool]
     assert entry["result"] is None
     handler.assert_called_once()
@@ -52,10 +52,10 @@ def test_restored_checkpoint_resource_is_revalidated(tmp_path):
     with pytest.raises(KeyboardInterrupt):
         ctl.handle(RUN)
     path, = tmp_path.glob("*.jsonl")
-    records = [json.loads(line) for line in path.read_text().splitlines()]
+    records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
     entry, = [r for r in records if r["type"] == "operation_end" and r["event"]["tool"] == "paper"]
     entry["result"] = PAPERS["P02"].model_dump(mode="json")
-    path.write_text("".join(json.dumps(r) + "\n" for r in records))
+    path.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
     result = build(settings, plugins=items).handle(RUN)
     assert result.status == "error" and "wrong paper" in result.answer.markdown
     check.assert_called_once()
@@ -92,7 +92,7 @@ def test_schema_correction_and_completed_checkpoint_replay(tmp_path):
     assert corrected.args[1] is initial.args[1] is Answer
     assert "raw-invalid-output" not in corrected.args[0]
     path, = tmp_path.glob("*.jsonl")
-    assert "raw-invalid-output" not in path.read_text()
+    assert "raw-invalid-output" not in path.read_text(encoding="utf-8")
     reply = build(settings, plugins=items, model=model).handle(RUN)
     assert reply.status == "done" and reply.answer.markdown == "Corrected"
     assert [e.outcome for e in reply.events if e.kind == "model"] == ["invalid_output", "ok"]
@@ -197,7 +197,7 @@ def test_duplicate_read_only_call_is_blocked_without_dispatch(tmp_path):
 def test_file_can_be_read_again_after_an_edit(tmp_path):
     workspace = tmp_path / "workspace"
     workspace.mkdir()
-    (workspace / "note.md").write_text("before")
+    (workspace / "note.md").write_text("before", encoding="utf-8")
     settings = Settings(session_dir=tmp_path / "sessions", workspace_dir=workspace)
     items = plugins()
 
