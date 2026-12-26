@@ -6,16 +6,18 @@ from shutil import get_terminal_size
 from prompt_toolkit import PromptSession
 from prompt_toolkit.application import get_app
 from prompt_toolkit.completion import Completer, Completion
-from prompt_toolkit.filters import Condition, has_completions
+from prompt_toolkit.filters import Condition, has_completions, is_done
 from prompt_toolkit.formatted_text import FormattedText
 from prompt_toolkit.history import InMemoryHistory
 from prompt_toolkit.key_binding import KeyBindings
+from prompt_toolkit.layout import ConditionalContainer, Window
+from prompt_toolkit.layout.controls import FormattedTextControl
 from prompt_toolkit.styles import Style
 from rich.cells import cell_len, set_cell_size
 
 from .commands import COMMANDS
 from .render import clean
-from .sources import CitationPanel
+from .sources import CitationPanel, click
 
 STYLE = Style.from_dict({
     "bottom-toolbar": "noreverse",
@@ -34,7 +36,7 @@ class CommandCompleter(Completer):
                     yield Completion(command, start_position=-len(value), display_meta=tip)
 
 
-def bindings():
+def bindings(citations: CitationPanel):
     keys = KeyBindings()
 
     @keys.add("c-o")
@@ -48,6 +50,11 @@ def bindings():
     @keys.add("escape", filter=has_completions)
     def cancel(event):
         event.current_buffer.cancel_completion()
+
+    @keys.add("f2", filter=Condition(lambda: bool(citations.answers)))
+    @keys.add("escape", filter=Condition(lambda: citations.open) & ~has_completions)
+    def toggle_citations(event):
+        citations.toggle()
 
     return keys
 
@@ -78,17 +85,28 @@ def completing_command():
 class Prompt:
     def __init__(self, history=(), *, workspace="", messages=()):
         self.workspace = workspace
+        self.approval = False
         self.citations = CitationPanel(messages)
         self.session = PromptSession(
-            history=InMemoryHistory(history), key_bindings=bindings(), style=STYLE,
-            mouse_support=Condition(lambda: bool(self.citations.answers)),
+            history=InMemoryHistory(history), key_bindings=bindings(self.citations), style=STYLE,
+            mouse_support=Condition(lambda: self.approval or self.citations.open),
             completer=CommandCompleter(), reserve_space_for_menu=6,
             complete_while_typing=Condition(completing_command),
             placeholder=FormattedText([("class:muted", "Ask a research question or type /help")]),
         )
         self.session.app.layout.container.children.insert(0, self.citations.container)
+        self.session.app.layout.container.children.insert(1, ConditionalContainer(
+            Window(FormattedTextControl([
+                ("class:accent reverse", " Approve · Enter ", click(lambda: get_app().exit(result="/run"))),
+                ("", "  "),
+                ("reverse", " No · Revise (N + Enter) ", click(lambda: get_app().exit(result="/revise"))),
+            ]), dont_extend_height=True),
+            filter=Condition(lambda: self.approval) & ~is_done,
+        ))
 
-    def read(self, status: str) -> str:
+    def read(self, status: str, *, approval=False, revising=False) -> str:
+        self.approval = approval
+
         def message():
             lines = []
             # prompt_toolkit hides bottom toolbars when the terminal cannot
@@ -101,7 +119,14 @@ class Prompt:
                 lines.extend(workspace_divider(self.workspace, get_app().output.get_size().columns))
             return FormattedText([*lines, ("class:accent", " ❯ ")])
 
-        return self.session.prompt(
-            message,
-            bottom_toolbar=lambda: FormattedText([("class:muted", divider() + "  " + status)]),
-        )
+        try:
+            return self.session.prompt(
+                message,
+                placeholder=FormattedText([("class:muted", "Describe your changes" if revising else
+                                            "Press Enter to approve or type N to revise" if approval else
+                                            "Ask a research question or type /help")]),
+                bottom_toolbar=lambda: FormattedText([("class:muted", divider() + "  " + status)]),
+            )
+        finally:
+            self.citations.open = False
+            self.approval = False

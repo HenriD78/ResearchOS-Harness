@@ -99,15 +99,19 @@ and its subfolders. Copy a relative path into `/pdf`. Spaces are fine.
 ```
 
 The top border of the prompt shows the active workspace name. Use `/status` for its path.
-The terminal shows the plan and permissions before execution. During `/run`, it shows
+The terminal shows the plan and permissions before execution. Press Enter or click
+**Approve** to start. Click **No · Revise** (or type `n` and press Enter) to add
+feedback to the question and review the revised plan. During execution, it shows
 tool calls, retries, model activity, elapsed time and budget usage. When the model
 streams a citation first, the terminal checks its quote and displays the sentence
 as it arrives. The validated answer replaces the draft. Use `/trace` for operation
 details, including retrieval and fallback information.
 
-Click the citation count above the input to expand sources from any research mode.
-Click an individual citation to reveal or hide its quote. The ‹ and › controls switch
-between cited answers in the current conversation, including after `/resume`.
+After an answer, scroll and select text as usual in your terminal. Press **F2** to
+open the citations above the prompt. Click a citation to reveal or hide its quote.
+The ‹ and › controls switch between cited answers, including after `/resume`.
+Press **Esc** or **F2** to close the panel and return to normal scrolling and selection.
+
 Use `/sources` for keyboard navigation with ↑, ↓, Enter, Space, ←, → and Esc, or
 `/sources 2` to print the second excerpt from the latest cited answer. Check that
 the quote on the indicated PDF page supports the claim. Mouse controls require an
@@ -124,7 +128,9 @@ Use `/new` to start at zero or `/resume` to restore a conversation's totals.
 | Action | Command or key |
 |---|---|
 | Plan a task | Type a question, `/plan`, `/read`, `/research` or `/compare` with a question |
-| Approve or continue an interrupted plan | `/run` |
+| Approve or continue an interrupted plan | Enter, click Approve, or `/run` |
+| Revise a pending plan | Click No · Revise or type `n` and press Enter, then describe changes |
+| Open or close inline citations | F2 to toggle, Esc to close |
 | Browse citations or print one excerpt | `/sources` or `/sources 2` |
 | Inspect events, tools or usage | `/trace`, `/tools`, `/status` |
 | Create or open a named workspace | `/workspace new <name>` or `/workspace open <name>` |
@@ -148,7 +154,7 @@ Press Enter to cancel. A successful reset exits the CLI so the next launch start
 Conversations save automatically from the first planning request. Reopen the same
 workspace from the same working directory with `--resume` for the picker, `--continue`
 for the latest session or `--session <id>` to open or create a named one. A resumed
-conversation restores the transcript and pending plan. Use `/run` to continue interrupted
+conversation restores the transcript and pending plan. Press Enter to continue interrupted
 work. Selecting another PDF requires a new question. Keep session files private.
 
 Live mode currently supports workspace PDF reading. Discovery and comparison await

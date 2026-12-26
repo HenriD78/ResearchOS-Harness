@@ -4,9 +4,11 @@ from unittest.mock import Mock
 
 import pytest
 from prompt_toolkit.application import create_app_session
+from prompt_toolkit.data_structures import Size
 from prompt_toolkit.document import Document
 from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
+from prompt_toolkit.output.vt100 import Vt100_Output
 from rich.cells import cell_len
 from rich.console import Console
 
@@ -329,7 +331,7 @@ def test_picker_and_shortcuts():
 def test_offline_entry_point(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("researchos.demo.sleep", lambda _: None)
-    monkeypatch.setattr("sys.stdin", StringIO("/read P01 accuracy\n/run\n/exit\n"))
+    monkeypatch.setattr("sys.stdin", StringIO("/read P01 accuracy\n\n/exit\n"))
     main(["--demo", "--session", "a"])
     output = capsys.readouterr().out
     assert "Offline demo" in output and "84%" in output and "Sources checked" in output
@@ -339,6 +341,60 @@ def test_offline_entry_point(tmp_path, monkeypatch, capsys):
     output = capsys.readouterr().out
     assert "Conversation · a" in output and "Restored saved answer" in output
     assert "Traceback" not in output
+
+
+def test_plan_approval_and_revision(tmp_path, monkeypatch):
+    monkeypatch.setattr("researchos.demo.sleep", lambda _: None)
+    cli = Terminal(build_cli(Settings(session_dir=tmp_path), demo=True), screen(), demo=True)
+    cli.dispatch("/compare P01 P02 accuracy")
+    original = cli.latest.plan
+    cli.dispatch("n")
+    cli.dispatch("")
+    assert cli.latest.plan == original and cli.latest.status == "planned"
+    with pytest.raises(ValueError, match="revision"):
+        cli.dispatch("/run")
+    cli.dispatch("Focus on the evaluation split")
+    assert cli.latest.status == "planned"
+    assert cli.latest.plan.mode == original.mode and cli.latest.plan.paper_ids == original.paper_ids
+    assert original.question in cli.latest.plan.question
+    assert "Focus on the evaluation split" in cli.latest.plan.question
+    assert not any(e.kind in ("tool", "model") for e in cli.latest.events)
+    cli.dispatch("")
+    assert cli.latest.status == "done"
+    completed = cli.latest
+    cli.dispatch("")
+    assert cli.latest == completed
+
+
+@pytest.mark.parametrize("label, result", [("Approve", "/run"), ("No · Revise", "/revise")])
+def test_plan_approval_buttons(label, result, monkeypatch):
+    monkeypatch.setenv("TERM", "xterm-256color")
+    with create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
+        prompt = Prompt()
+
+        def click_button(app):
+            if app.is_done:
+                return
+            app.loop.call_later(3, lambda: app.exit(exception=AssertionError("Button click did not complete"))
+                                if not app.is_done else None)
+            screen = app.renderer.last_rendered_screen
+            for y in range(screen.height):
+                line = "".join(screen.data_buffer[y][x].char for x in range(app.output.get_size().columns))
+                if label in line:
+                    x = line.index(label) + 1
+                    y += app.renderer.rows_above_layout + 1
+                    pipe.send_text(f"\x1b[<0;{x};{y}M\x1b[<0;{x};{y}m")
+                    return
+            app.exit(exception=AssertionError(f"Missing {label} button"))
+
+        def after_render(app):
+            try:
+                click_button(app)
+            except Exception as exc:
+                app.exit(exception=exc)
+
+        prompt.session.app.after_render += after_render
+        assert prompt.read("test", approval=True) == result
 
 
 def test_pdf_selection_and_approval(tmp_path):
@@ -493,6 +549,49 @@ def test_independent_citation_toggles(tmp_path, monkeypatch):
         cli.dispatch("/sources")
 
 
+def test_mouse_reporting_only_during_approval_or_expanded_citations(tmp_path, monkeypatch):
+    monkeypatch.setenv("TERM", "xterm-256color")
+    console = screen()
+    size = Size(rows=8, columns=80)
+    output = Vt100_Output(console.file, lambda: size, enable_cpr=False)
+    with create_pipe_input() as pipe, create_app_session(input=pipe, output=output):
+        cli = Terminal(build_cli(Settings(session_dir=tmp_path), demo=True), console, demo=True)
+        cli.interactive = True
+        cli.dispatch("/new demo")
+
+        def read(*keys):
+            pending = iter(keys)
+            states = []
+            app = cli.prompt.session.app
+
+            def after_render(app):
+                if app.is_done:
+                    return
+                if not states:
+                    app.loop.call_later(3, app.exit)
+                data = console.file.getvalue()
+                states.append(data.rfind("\x1b[?1000h") > data.rfind("\x1b[?1000l"))
+                pipe.send_text(next(pending, "\r"))
+
+            app.after_render += after_render
+            assert cli.prompt.read(cli.status(), approval=cli.awaiting_approval) == ""
+            app.after_render -= after_render
+            return states
+
+        assert read() == [False]
+        cli.dispatch("/compare P01 P02 accuracy")
+        assert read() == [True]
+        cli.dispatch("")
+        assert console.file.getvalue().partition("● Incompatible")[2].count("\n") > size.rows
+        assert cli.prompt.citations.answers
+        assert read() == [False]
+        cli.dispatch("/resume demo")
+        f2 = "\x1bOQ"
+        assert read(f2, f2, f2, "\x1b") == [False, True, False, True, False]
+        assert read(f2) == [False, True]
+        assert read() == [False]
+
+
 def test_click_citations_in_prompt_across_modes_and_resume(tmp_path, monkeypatch):
     monkeypatch.setattr("researchos.demo.sleep", lambda _: None)
     monkeypatch.setenv("TERM", "xterm-256color")
@@ -510,7 +609,7 @@ def test_click_citations_in_prompt_across_modes_and_resume(tmp_path, monkeypatch
         # Feed actual SGR mouse packets to the live PromptSession, using the
         # rendered positions rather than invoking the callbacks directly.
         steps = iter([
-            ("▸ 2 citations", "▸ 2 citations"),
+            ("F2 to expand", "F2"),
             ("▸ [1]", "▸ [1]"),
             ("“84% test”", "▸ [2]"),
             ("“81% validation”", "▾ [1]"),
@@ -527,7 +626,7 @@ def test_click_citations_in_prompt_across_modes_and_resume(tmp_path, monkeypatch
             expected, target = next(steps, (None, None))
             if expected is None:
                 return
-            if target == "▸ 2 citations":
+            if target == "F2":
                 def timeout():
                     if not app.is_done:
                         app.exit(exception=AssertionError("Citation mouse events did not complete"))
@@ -541,6 +640,9 @@ def test_click_citations_in_prompt_across_modes_and_resume(tmp_path, monkeypatch
                 return
             if target is None:
                 pipe.send_text("next question\r")
+                return
+            if target == "F2":
+                pipe.send_text("\x1bOQ")
                 return
             y, line = next((y, line) for y, line in enumerate(lines) if target in line)
             x = line.index(target) + 1

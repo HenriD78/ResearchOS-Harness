@@ -83,7 +83,7 @@ def welcome(console: Console, settings: Settings, demo: bool):
         console.print(info)
     console.print()
     if demo:
-        hint = "Try /read P01 accuracy or /compare P01 P02 accuracy, then /run."
+        hint = "Try /read P01 accuracy or /compare P01 P02 accuracy, then press Enter."
     else:
         hint = "Select a PDF with /pdf paper.pdf. Discovery and comparison need their plugins."
     console.print(Text("  " + hint, "dim"))
@@ -135,7 +135,7 @@ def token_details(tokens: SessionTokens, settings: Settings) -> list[str]:
     return lines
 
 
-def plan(console: Console, item: Plan, settings: Settings):
+def plan(console: Console, item: Plan, settings: Settings, *, interactive=False):
     grid = Table.grid(padding=(0, 2))
     grid.add_column(style="dim")
     grid.add_column()
@@ -146,7 +146,8 @@ def plan(console: Console, item: Plan, settings: Settings):
     grid.add_row("Limits", f"{settings.max_tool_attempts} tool attempts · {settings.max_model_calls} model calls")
     console.print(Panel(grid, title=f"Plan · {NAMES[item.mode]}", title_align="left",
                         border_style="#0d9488", width=min(85, console.width)))
-    console.print(Text.assemble(("  /run", ACCENT), " to approve or continue."))
+    if not interactive:
+        console.print(Text.assemble(("  Enter", ACCENT), " to approve · ", ("N + Enter", ACCENT), " to revise."))
 
 
 def duration(ms: float) -> str:
@@ -164,6 +165,12 @@ def retrieval_label(event: Event) -> str:
         label += f" (fallback: {info.fallback_reason.replace('_', ' ')})"
     if info.embedding_requests:
         label += f" · {info.embedding_requests} embedding request(s)"
+    if info.query_count and info.query_count > 1:
+        label += f" · {info.query_count} queries · {info.selected_count} excerpts"
+        if info.section_count:
+            label += f" · {info.section_count} sections"
+        if info.estimated_evidence_tokens is not None:
+            label += f" · ~{info.estimated_evidence_tokens} evidence tokens"
     return " · " + label
 
 
@@ -177,6 +184,8 @@ def trace(console: Console, reply: Reply):
         if event.path:
             label += " · " + event.path
         label += retrieval_label(event)
+        if event.finish_reason:
+            label += f" · {event.finish_reason}"
         table.add_row(str(event.step), Text(clean(label)), Text(clean(event.outcome)),
                       duration(event.elapsed_ms))
     console.print(table)
@@ -189,14 +198,9 @@ def citation(console: Console, index: int, ref: Ref):
 
 
 def answer(console: Console, content: str, refs: list[Ref], *, interactive_sources=False):
-    body, separator, evidence = clean(content).partition("\n\n**Evidence**\n\n")
+    body, separator, evidence = clean(content).rpartition("\n\n**Evidence**\n\n")
     if separator and refs:
-        # Keep the original Markdown and quotes in the saved reply for inspection.
-        for line in body.split("\n\n"):
-            statement = Text("  " + line)
-            if marker := re.search(r" \[\d+\]$", statement.plain):
-                statement.stylize("dim", marker.start())
-            console.print(statement)
+        console.print(Markdown(body, hyperlinks=False))
         if tail := evidence.partition("\n\n")[2]:
             console.print(Text("  " + tail.strip("*"), "dim"))
         if not interactive_sources:
@@ -212,11 +216,11 @@ def answer(console: Console, content: str, refs: list[Ref], *, interactive_sourc
 
 def result(console: Console, reply: Reply, settings: Settings, *, interactive_sources=False):
     if reply.status == "planned" and reply.plan:
-        plan(console, reply.plan, settings)
+        plan(console, reply.plan, settings, interactive=interactive_sources)
     if reply.answer:
-        if reply.status == "done":
-            label = reply.answer.verdict or "Answer"
-            console.print(Text(f"\n● {label.capitalize()}", ACCENT))
+        if reply.status == "done" or (reply.status == "insufficient" and reply.answer.paper_ids):
+            label = "Insufficient paper evidence" if reply.status == "insufficient" else reply.answer.verdict or "Answer"
+            console.print(Text(f"\n● {label.capitalize()}", "yellow" if reply.status == "insufficient" else ACCENT))
             if reply.plan and reply.plan.mode == "discover":
                 console.print(Text("  " + " · ".join(map(display_id, reply.answer.paper_ids)), "dim"))
             answer(console, reply.answer.markdown, reply.answer.refs, interactive_sources=interactive_sources)
@@ -258,7 +262,7 @@ def help_commands(console: Console):
         table.add_row(name, tip)
     console.print(table)
     console.print(Text("\n  Tab complete · ↑↓ history · Ctrl+O sessions · Ctrl+N new"
-                       "\n  Ctrl+L clear · Ctrl+C cancel · Ctrl+D exit · Esc close\n", "dim"))
+                       "\n  F2 toggle citations · Esc close · Ctrl+L clear · Ctrl+C cancel · Ctrl+D exit\n", "dim"))
 
 
 def tools(console: Console, registry: Registry):
@@ -270,4 +274,4 @@ def tools(console: Console, registry: Registry):
         available = " · ".join(modes) if name in registry.tools else "Unavailable"
         table.add_row(name, Text(available, "dim" if name not in registry.tools else ""))
     console.print(table)
-    console.print(Text("  Skills call tools only after /run.\n", "dim"))
+    console.print(Text("  Skills call tools only after approval.\n", "dim"))

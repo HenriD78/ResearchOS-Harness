@@ -42,6 +42,7 @@ class Terminal:
     def activate(self, sid: str = "", saved: Reply | None = None):
         self.sid = sid or uuid4().hex[:12]
         self.latest = saved
+        self.revising = False
         self.tokens = saved.tokens if saved and saved.tokens else SessionTokens()
         messages = saved.messages if saved else []
         self.pdf = next((key for m in reversed(messages) if m.role == "user"
@@ -160,9 +161,13 @@ class Terminal:
             render.trace(self.console, self.controller.handle(req))
             return
         planning = req.action == "plan"
+        if planning:
+            self.revising = False
+        elif self.revising:
+            raise ValueError("Submit your revision before approving the plan.")
         if (not planning and self.pdf and self.latest and self.latest.status == "planned"
                 and self.latest.plan.mode == "read" and self.pdf not in self.latest.plan.paper_ids):
-            raise ValueError("PDF selection changed. Submit a new question before /run.")
+            raise ValueError("PDF selection changed. Submit a new question before approving.")
         prior = self.latest.events if self.latest else []
         with Activity(self.console, self.settings, planning, prior) as activity:
             reply = self.controller.handle(req, on_event=activity)
@@ -206,8 +211,24 @@ class Terminal:
         self.info("Reset complete. Start ResearchOS again for a fresh conversation.", render.ACCENT)
         return False
 
+    @property
+    def awaiting_approval(self):
+        return bool(self.latest and self.latest.status == "planned" and self.latest.plan)
+
     def dispatch(self, line: str) -> bool:
         if not line.strip():
+            if self.awaiting_approval and not self.revising:
+                self.submit(Request(session_id=self.sid, action="run"))
+            return True
+        if self.awaiting_approval and not self.revising and line.strip().lower() in ("n", "no", "/revise"):
+            self.revising = True
+            self.info("What would you like to change about the question?", render.ACCENT)
+            return True
+        if self.revising and not line.lstrip().startswith("/"):
+            plan = self.latest.plan
+            ids = [self.pdf] if self.pdf and plan.mode == "read" else plan.paper_ids
+            self.submit(Request(session_id=self.sid, action="plan", mode=plan.mode, paper_ids=ids,
+                                question=f"{plan.question}\n\nRevision: {line.strip()}"))
             return True
         command, arg = commands.parse(line)
         if command == "/exit":
@@ -261,7 +282,8 @@ class Terminal:
             self.switch("/continue" if args.latest else "/resume", "")
         while True:
             try:
-                line = self.prompt.read(self.status()) if self.prompt else input()
+                line = self.prompt.read(self.status(), approval=self.awaiting_approval and not self.revising,
+                                        revising=self.revising) if self.prompt else input()
             except EOFError:
                 break
             except KeyboardInterrupt:
@@ -275,7 +297,7 @@ class Terminal:
                     self.tokens = self.latest.tokens
                 self.info("Interrupted. Inspect /trace or use /resume to review the conversation.", "yellow")
                 if self.latest.status == "planned":
-                    render.result(self.console, self.latest, self.settings)
+                    render.result(self.console, self.latest, self.settings, interactive_sources=self.prompt is not None)
             except (Stop, ValueError) as error:
                 self.info(str(error), "yellow")
             except OSError:

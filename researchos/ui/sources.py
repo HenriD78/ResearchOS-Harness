@@ -98,8 +98,12 @@ class CitationPanel:
             return []
         count = len(self.answers[self.current].refs)
         noun = "citation" if count == 1 else "citations"
-        marker = "▾" if self.open else "▸"
-        fragments = [("class:muted underline", f"  {marker} {count} {noun}", click(self.toggle))]
+        if not self.open:
+            return [("class:muted", f"  ▸ {count} {noun} · F2 to expand")]
+        fragments = [
+            ("class:muted underline", f"  ▾ {count} {noun}", click(self.toggle)),
+            ("class:muted", " · Esc to close"),
+        ]
         if len(self.answers) > 1:
             fragments.extend([
                 ("class:muted", f"  · answer {self.current + 1}/{len(self.answers)} "),
