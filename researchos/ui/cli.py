@@ -1,6 +1,7 @@
 """Run with python -m researchos.ui.cli or the researchos console script."""
 
 import argparse
+import re
 import sys
 from pathlib import Path
 from uuid import uuid4
@@ -47,12 +48,50 @@ class Terminal:
         messages = saved.messages if saved else []
         self.pdf = next((key for m in reversed(messages) if m.role == "user"
                          for key in m.paper_ids if pdf_name(key)), None)
+        self.paper_ids = {key for m in messages if m.role == "assistant" for key in m.paper_ids}
         history = [m.content for m in messages if m.role == "user"]
         folder = self.settings.workspace_dir
         name = "default" if folder == DEFAULT_WORKSPACE.resolve() else folder.name or folder.anchor
-        list_papers = None if self.demo else self.controller.registry.workspace.list_papers
         self.prompt = Prompt(history, workspace=name, messages=messages,
-                             list_papers=list_papers) if self.interactive else None
+                             argument_choices=self.completion_choices) if self.interactive else None
+
+    def completion_choices(self, command: str):
+        """Suggest only local, currently selectable command arguments."""
+        workspace = self.controller.registry.workspace
+        if command == "/":
+            return [("/revise", "Revise the pending plan")] if self.awaiting_approval and not self.revising else []
+        if command == "/pdf":
+            return [] if self.demo else [(path, "PDF") for path in workspace.list_papers()]
+        if command == "/workspace open":
+            parent = NAMED_WORKSPACES.absolute()
+            if not parent.is_dir() or parent.resolve() != parent:
+                return []
+            choices = []
+            for folder in sorted(parent.iterdir(), key=lambda path: path.name.casefold()):
+                if folder.name != folder.name.strip():
+                    continue
+                try:
+                    workspace.named_folder(folder.name, create=False)
+                except (OSError, ValueError):
+                    continue
+                choices.append((folder.name, "Active workspace" if folder == workspace.root else "Workspace"))
+            return choices
+        if command == "/resume":
+            return [(s.id, f"{s.title} · {s.status}") for s in self.controller.list_sessions()]
+        if command == "/sources" and self.prompt and self.prompt.citations.answers:
+            refs = self.prompt.citations.answers[-1].refs
+            return [(str(index), f"{render.display_id(ref.paper_id)} · PDF page {ref.page}")
+                    for index, ref in enumerate(refs, 1)]
+        if command in ("/read", "/compare"):
+            if command == "/read" and self.pdf:
+                return []
+            if self.demo:
+                from researchos.demo.fixtures import PAPERS
+
+                return [(paper.id, paper.title) for paper in PAPERS.values()]
+            return [(key, "Conversation paper ID") for key in sorted(self.paper_ids)
+                    if re.fullmatch(r"P[0-9]+", key)]
+        return []
 
     def info(self, text: str, style="dim"):
         self.console.print(Text("  " + render.clean(text), style))
@@ -179,6 +218,8 @@ class Terminal:
         if not planning and not activity.rows and reply.status == "done":
             self.info("Restored saved answer.")
         self.latest = reply
+        if reply.answer:
+            self.paper_ids.update(reply.answer.paper_ids)
         if reply.tokens is not None:
             self.tokens = reply.tokens
         if self.prompt and reply.answer and reply.answer.refs:

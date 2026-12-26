@@ -1,6 +1,7 @@
 """Line editing and local history, scoped to the current conversation."""
 
 import os
+import re
 from shutil import get_terminal_size
 
 from prompt_toolkit import PromptSession
@@ -17,7 +18,7 @@ from rich.cells import cell_len, set_cell_size
 
 from researchos.core.events import Stop
 
-from .commands import COMMANDS
+from .commands import COMMANDS, QUESTION_STARTERS
 from .render import clean
 from .sources import CitationPanel, click
 
@@ -30,26 +31,64 @@ STYLE = Style.from_dict({
 
 
 class CommandCompleter(Completer):
-    def __init__(self, list_papers=None):
-        self.list_papers = list_papers
+    def __init__(self, argument_choices=None):
+        self.argument_choices = argument_choices or (lambda command: [])
+
+    def question_completions(self, command, prefix, choices):
+        if command in ("/read", "/compare"):
+            # Keep identifier suggestions before the question text.
+            leading = re.match(r"(?:P[0-9]+\s+)*", prefix, re.I).group()
+            selected = leading.upper().split()
+            prefix = prefix[len(leading):]
+            limit = 1 if command == "/read" else 2
+            if len(selected) < limit:
+                for paper_id, tip in choices:
+                    if paper_id not in selected and paper_id.casefold().startswith(prefix.casefold()):
+                        yield Completion(paper_id + " ", start_position=-len(prefix),
+                                         display=paper_id, display_meta=tip)
+                if command == "/compare" and choices:
+                    return
+        for question in QUESTION_STARTERS[command]:
+            if question.casefold().startswith(prefix.casefold()):
+                yield Completion(question, start_position=-len(prefix), display_meta="Question starter")
 
     def get_completions(self, document, complete_event):
-        value = document.text_before_cursor
-        if self.list_papers and value[:4].lower() == "/pdf" and value[4:5].isspace():
-            prefix = value[4:].lstrip()
-            try:
-                papers = self.list_papers()
-            except (Stop, OSError):
-                return
-            for path in papers:
-                if path.isprintable() and path.casefold().startswith(prefix.casefold()):
-                    yield Completion(path, start_position=-len(prefix))
+        value = document.text_before_cursor.lstrip()
+        if not value.startswith("/") or document.text_after_cursor:
             return
-        value = value.lower()
-        if value.startswith("/"):
-            for command, tip in COMMANDS.items():
-                if command.startswith(value):
+        argument = re.match(r"(/workspace\s+open|/\w+)\s+(.*)", value, re.I)
+        try:
+            if argument:
+                command = " ".join(argument[1].lower().split())
+                prefix = argument[2]
+                if command in QUESTION_STARTERS:
+                    yield from self.question_completions(command, prefix, self.argument_choices(command))
+                    return
+                if command in ("/pdf", "/workspace open", "/resume", "/sources"):
+                    quote = ""
+                    if command in ("/pdf", "/workspace open") and prefix.startswith(("'", '"')):
+                        quote = prefix[0]
+                    query = (prefix[1:].removesuffix(quote) if quote else prefix).casefold()
+                    for text, tip in self.argument_choices(command):
+                        match = text.casefold().startswith(query)
+                        if command == "/resume":
+                            match = query in f"{text} {tip}".casefold()
+                        elif command == "/pdf" and "/" not in query:
+                            match = match or text.rsplit("/", 1)[-1].casefold().startswith(query)
+                        if text.isprintable() and match:
+                            delimiter = quote
+                            if (not delimiter and command in ("/pdf", "/workspace open")
+                                    and (text != text.strip() or text.startswith("'") and text.endswith("'"))):
+                                delimiter = '"'
+                            yield Completion(f"{delimiter}{text}{delimiter}", start_position=-len(prefix),
+                                             display=text, display_meta=" ".join(clean(tip).split()))
+                    return
+            normalized = re.sub(r"\s+", " ", value).lower()
+            for command, tip in (*COMMANDS.items(), *self.argument_choices("/")):
+                if command.startswith(normalized):
                     yield Completion(command, start_position=-len(value), display_meta=tip)
+        except (Stop, OSError):
+            return
 
 
 def bindings(citations: CitationPanel):
@@ -94,19 +133,18 @@ def workspace_divider(name: str, width: int):
 
 
 def completing_command():
-    value = get_app().current_buffer.text.lower()
-    return bool(value) and any(name.startswith(value) for name in COMMANDS)
+    return get_app().current_buffer.document.text_before_cursor.lstrip().startswith("/")
 
 
 class Prompt:
-    def __init__(self, history=(), *, workspace="", messages=(), list_papers=None):
+    def __init__(self, history=(), *, workspace="", messages=(), argument_choices=None):
         self.workspace = workspace
         self.approval = False
         self.citations = CitationPanel(messages)
         self.session = PromptSession(
             history=InMemoryHistory(history), key_bindings=bindings(self.citations), style=STYLE,
             mouse_support=Condition(lambda: self.approval or self.citations.open),
-            completer=CommandCompleter(list_papers), reserve_space_for_menu=6,
+            completer=CommandCompleter(argument_choices), reserve_space_for_menu=6,
             complete_while_typing=Condition(completing_command),
             placeholder=FormattedText([("class:muted", "Ask a research question or type /help")]),
         )

@@ -11,12 +11,13 @@ COMMANDS = {
     "/workspace open": "Open a named workspace, e.g. /workspace open Transformers",
     "/list": "Show known workspaces",
     "/list papers": "List papers in the active workspace",
+    "/list workspaces": "List known workspaces",
     "/pdf": "Select a workspace PDF for your next question",
     "/plan": "Plan a research question",
     "/run": "Approve the displayed plan or continue an interrupted run",
     "/trace": "Inspect the latest plan's events",
     "/sources": "Browse citations or show one excerpt with /sources 2",
-    "/new": "Start a conversation, optionally named",
+    "/new": "Start a conversation, optionally named, e.g. /new Reading notes",
     "/resume": "Switch conversations by picker or ID",
     "/sessions": "Browse conversations",
     "/continue": "Resume the most recently active conversation",
@@ -26,6 +27,15 @@ COMMANDS = {
     "/reset": "Erase sessions, workspace records and all managed workspace files",
     "/help": "Show commands and shortcuts",
     "/exit": "Quit ResearchOS",
+}
+
+QUESTION_STARTERS = {
+    "/read": ("What is the main contribution?", "How was the experiment designed?",
+              "What are the limitations?"),
+    "/compare": ("Compare the evaluation protocols", "Compare the reported results",
+                 "Can the results be compared directly?"),
+    "/research": ("Find papers on ", "Find papers comparing ", "Find papers that evaluate "),
+    "/plan": ("Summarize the main findings", "Find papers about ", "Compare the experimental methods"),
 }
 
 

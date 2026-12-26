@@ -12,7 +12,7 @@ from prompt_toolkit.output.vt100 import Vt100_Output
 from rich.cells import cell_len
 from rich.console import Console
 
-from researchos.bootstrap import build_cli
+from researchos.bootstrap import build, build_cli
 from researchos.contracts import Request
 from researchos.core.config import Settings
 from researchos.core.events import Stop
@@ -41,6 +41,10 @@ def test_commands_and_completion():
     assert [s.text for s in choices] == ["/list papers"]
     choices = CommandCompleter().get_completions(Document("/workspace "), None)
     assert [s.text for s in choices] == ["/workspace new", "/workspace open"]
+    choices = CommandCompleter().get_completions(Document("/"), None)
+    assert {s.text for s in choices} == set(commands.COMMANDS)
+    choices = CommandCompleter().get_completions(Document("/list "), None)
+    assert [s.text for s in choices] == ["/list papers", "/list workspaces"]
     with pytest.raises(ValueError, match="/list papers"):
         commands.parse("/list papers ../other")
 
@@ -319,6 +323,7 @@ def test_pdf_completion_tracks_active_workspace(tmp_path, monkeypatch):
         assert [c.text for c in choices("/pdf papers/")] == ["papers/a paper.PDF", "papers/b.pdf"]
         match, = choices("/pdf PAPERS/A P")
         assert (match.text, match.start_position) == ("papers/a paper.PDF", -10)
+        assert [c.text for c in choices("/pdf A P")] == ["papers/a paper.PDF"]
         assert [c.text for c in choices("/pdf ")] == ["outside.pdf", "papers/a paper.PDF", "papers/b.pdf"]
         assert not choices("/read papers/")
 
@@ -343,6 +348,97 @@ def test_pdf_completion_tracks_active_workspace(tmp_path, monkeypatch):
         assert [c.text for c in choices("/pdf papers/")] == ["papers/new.pdf"]
         cli.dispatch("/workspace open Attention")
         assert [c.text for c in choices("/pdf papers/")] == ["papers/a paper.PDF", "papers/b.pdf"]
+
+
+def test_contextual_command_arguments(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("researchos.demo.sleep", lambda _: None)
+    with create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
+        cli = Terminal(build_cli(demo=True), screen(), demo=True)
+        cli.interactive = True
+        cli.dispatch("/workspace new Attention Study")
+        cli.dispatch("/new experiment notes")
+        cli.dispatch("/compare P01 P02 retrieval accuracy")
+
+        def choices(text):
+            return list(cli.prompt.session.completer.get_completions(Document(text), None))
+
+        def values(text):
+            return [c.text for c in choices(text)]
+
+        assert "/revise" in values("/re")
+        cli.dispatch("/run")
+        assert "/revise" not in values("/re")
+        assert values("/read P0") == ["P01 ", "P02 "]
+        assert values("/compare p0") == ["P01 ", "P02 "]
+        assert values("/compare P01 ") == ["P02 "]
+        assert values("/compare P01 P02 ") == list(commands.QUESTION_STARTERS["/compare"])
+        assert values("/read P01 ") == list(commands.QUESTION_STARTERS["/read"])
+        assert values("/research ") == list(commands.QUESTION_STARTERS["/research"])
+        assert values("/plan ") == list(commands.QUESTION_STARTERS["/plan"])
+        assert not values("/new ") and not values("/run ") and not values("/pdf ")
+        assert values("/resume retrieval") == ["experiment notes"]
+        refs = choices("/sources ")
+        assert [c.text for c in refs] == ["1", "2"]
+        assert "P01" in refs[0].display_meta_text and "PDF page 1" in refs[0].display_meta_text
+
+        with monkeypatch.context() as local:
+            handle = Mock(side_effect=AssertionError("Completion must stay local"))
+            local.setattr(cli.controller, "handle", handle)
+            assert values("/resume exper") == ["experiment notes"]
+            assert values("/sources 2") == ["2"]
+            handle.assert_not_called()
+
+        cli.dispatch("/workspace new Retrieval")
+        assert not values("/resume ") and not values("/sources ")
+        assert values("/workspace open ") == ["Attention Study", "Retrieval"]
+        assert values('/workspace open "ATT') == ['"Attention Study"']
+        cli.dispatch("/workspace open Attention Study")
+        cli.dispatch("/resume experiment notes")
+        assert values("/sources ") == ["1", "2"]
+
+
+def test_paper_id_suggestions_from_restored_conversation(tmp_path, monkeypatch):
+    from researchos.demo import OfflineModel, plugins
+
+    monkeypatch.chdir(tmp_path)
+    with create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
+        controller = build(plugins=plugins(), model=OfflineModel())
+        cli = Terminal(controller, screen())
+        cli.interactive = True
+        cli.dispatch("/new study")
+
+        def ids():
+            return [c.text for c in cli.prompt.session.completer.get_completions(Document("/read P"), None)]
+
+        assert not ids()
+        cli.dispatch("/research retrieval")
+        cli.dispatch("/run")
+        assert ids() == ["P01 ", "P02 "]
+        cli.dispatch("/new other")
+        assert not ids()
+        cli.dispatch("/resume study")
+        assert ids() == ["P01 ", "P02 "]
+
+
+def test_argument_suggestions_open_while_typing(monkeypatch):
+    monkeypatch.setenv("TERM", "xterm-256color")
+    with create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
+        prompt = Prompt(argument_choices=lambda command: [("Attention Study", "Workspace")]
+                        if command == "/workspace open" else [])
+        typed = "/workspace open Att"
+
+        def choose(app):
+            state = app.current_buffer.complete_state
+            if state and state.original_document.text == typed and state.completions:
+                app.after_render -= choose
+                pipe.send_text("\x1b[B\r")
+
+        prompt.session.app.after_render += choose
+        pipe.send_text(typed)
+        selected = prompt.session.prompt(pre_run=lambda: prompt.session.app.loop.call_later(
+            3, prompt.session.app.exit, "timed out"))
+        assert selected == "/workspace open Attention Study"
 
 
 @pytest.mark.parametrize("width", [5, 8, 20, 32, 54, 100])

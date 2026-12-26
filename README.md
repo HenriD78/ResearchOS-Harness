@@ -88,7 +88,10 @@ resume a conversation. Creating a workspace with an existing name leaves it unto
 
 In the terminal, `/list` shows folders opened by the CLI with the same session storage.
 The active workspace appears first. Use `/list papers` to see PDFs in that folder
-and its subfolders. Copy a relative path into `/pdf`. Spaces are fine.
+and its subfolders. Type `/pdf ` or `/pdf papers/` to browse matching PDFs, or
+press Tab to open the completion menu. Spaces are fine.
+The same menu suggests workspace names, conversation IDs, citation numbers and
+known paper IDs. Research commands also offer editable question starters.
 
 ```text
 /list
@@ -138,7 +141,7 @@ Use `/new` to start at zero or `/resume` to restore a conversation's totals.
 | Start a conversation | `/new [name]` or Ctrl+N |
 | Switch conversations | `/resume`, `/sessions` or Ctrl+O, then type to filter and use ↑ ↓ Enter or Esc |
 | Resume by ID or latest activity | `/resume <id>` or `/continue` |
-| Complete commands or recall inputs | Tab or ↑ ↓ |
+| Complete commands and arguments | Type `/` or an argument, use Tab or ↑ ↓ to select |
 | Interrupt work | Ctrl+C |
 | Clear the terminal | `/clear` or Ctrl+L |
 | Reset ResearchOS and exit | `/reset`, then type `RESET` to confirm |
