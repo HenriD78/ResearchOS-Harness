@@ -302,6 +302,49 @@ def test_workspace_divider_tracks_active_folder(tmp_path, monkeypatch):
         assert rule.startswith("── workspace / Attention Study ─")
 
 
+def test_pdf_completion_tracks_active_workspace(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("TERM", "xterm-256color")
+    with create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
+        cli = Terminal(build_cli(), screen())
+        cli.interactive = True
+        cli.dispatch("/workspace new Attention")
+        folder = cli.settings.workspace_dir
+        for name in ("papers/a paper.PDF", "papers/b.pdf", "papers/ignore.txt", "outside.pdf"):
+            (folder / name).touch()
+
+        def choices(text):
+            return list(cli.prompt.session.completer.get_completions(Document(text), None))
+
+        assert [c.text for c in choices("/pdf papers/")] == ["papers/a paper.PDF", "papers/b.pdf"]
+        match, = choices("/pdf PAPERS/A P")
+        assert (match.text, match.start_position) == ("papers/a paper.PDF", -10)
+        assert [c.text for c in choices("/pdf ")] == ["outside.pdf", "papers/a paper.PDF", "papers/b.pdf"]
+        assert not choices("/read papers/")
+
+        def choose_pdf(app):
+            state = app.current_buffer.complete_state
+            if state and len(state.completions) == 2:
+                app.after_render -= choose_pdf
+                pipe.send_text("\x1b[B\r")
+
+        cli.prompt.session.app.after_render += choose_pdf
+        pipe.send_text("\t")
+        selected = cli.prompt.session.prompt(default="/pdf papers/", pre_run=lambda:
+                                             cli.prompt.session.app.loop.call_later(
+                                                 3, cli.prompt.session.app.exit, "timed out"))
+        assert selected == "/pdf papers/a paper.PDF"
+        cli.dispatch(selected)
+        assert "papers/a paper.PDF" in cli.pdf
+
+        cli.dispatch("/workspace new Retrieval")
+        assert not choices("/pdf papers/")
+        (cli.settings.workspace_dir / "papers/new.pdf").touch()
+        assert [c.text for c in choices("/pdf papers/")] == ["papers/new.pdf"]
+        cli.dispatch("/workspace open Attention")
+        assert [c.text for c in choices("/pdf papers/")] == ["papers/a paper.PDF", "papers/b.pdf"]
+
+
 @pytest.mark.parametrize("width", [5, 8, 20, 32, 54, 100])
 def test_workspace_divider_fits_one_line(width):
     rule = "".join(text for _, text in workspace_divider("研究\n\x1b " + "分析" * 25, width))

@@ -50,7 +50,9 @@ class Terminal:
         history = [m.content for m in messages if m.role == "user"]
         folder = self.settings.workspace_dir
         name = "default" if folder == DEFAULT_WORKSPACE.resolve() else folder.name or folder.anchor
-        self.prompt = Prompt(history, workspace=name, messages=messages) if self.interactive else None
+        list_papers = None if self.demo else self.controller.registry.workspace.list_papers
+        self.prompt = Prompt(history, workspace=name, messages=messages,
+                             list_papers=list_papers) if self.interactive else None
 
     def info(self, text: str, style="dim"):
         self.console.print(Text("  " + render.clean(text), style))

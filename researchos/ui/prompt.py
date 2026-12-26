@@ -15,6 +15,8 @@ from prompt_toolkit.layout.controls import FormattedTextControl
 from prompt_toolkit.styles import Style
 from rich.cells import cell_len, set_cell_size
 
+from researchos.core.events import Stop
+
 from .commands import COMMANDS
 from .render import clean
 from .sources import CitationPanel, click
@@ -28,8 +30,22 @@ STYLE = Style.from_dict({
 
 
 class CommandCompleter(Completer):
+    def __init__(self, list_papers=None):
+        self.list_papers = list_papers
+
     def get_completions(self, document, complete_event):
-        value = document.text_before_cursor.lower()
+        value = document.text_before_cursor
+        if self.list_papers and value[:4].lower() == "/pdf" and value[4:5].isspace():
+            prefix = value[4:].lstrip()
+            try:
+                papers = self.list_papers()
+            except (Stop, OSError):
+                return
+            for path in papers:
+                if path.isprintable() and path.casefold().startswith(prefix.casefold()):
+                    yield Completion(path, start_position=-len(prefix))
+            return
+        value = value.lower()
         if value.startswith("/"):
             for command, tip in COMMANDS.items():
                 if command.startswith(value):
@@ -83,14 +99,14 @@ def completing_command():
 
 
 class Prompt:
-    def __init__(self, history=(), *, workspace="", messages=()):
+    def __init__(self, history=(), *, workspace="", messages=(), list_papers=None):
         self.workspace = workspace
         self.approval = False
         self.citations = CitationPanel(messages)
         self.session = PromptSession(
             history=InMemoryHistory(history), key_bindings=bindings(self.citations), style=STYLE,
             mouse_support=Condition(lambda: self.approval or self.citations.open),
-            completer=CommandCompleter(), reserve_space_for_menu=6,
+            completer=CommandCompleter(list_papers), reserve_space_for_menu=6,
             complete_while_typing=Condition(completing_command),
             placeholder=FormattedText([("class:muted", "Ask a research question or type /help")]),
         )
