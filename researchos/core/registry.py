@@ -36,6 +36,7 @@ class Retrieve(Record):
     paper: Paper
     query: Identifier
     k: int = Field(default=4, gt=0)
+    queries: list[Identifier] = Field(default_factory=list, max_length=4)
 
 
 class Verify(Record):

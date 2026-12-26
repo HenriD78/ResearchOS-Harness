@@ -16,7 +16,7 @@ def plugins():
     discovery, fake_reader, comparison = fixtures.plugins()
     reader = read.plugin()
 
-    def passages(paper, query, k=4):
+    def passages(paper, query, k=4, queries=None):
         # The comparison fixture consumes the first, short measurement.
         first, = fake_reader.tools["passages"](paper, query)
         score, split = first.text.split()

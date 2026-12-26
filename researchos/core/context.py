@@ -109,6 +109,11 @@ class SkillContext:
 
         try:
             kwargs = dict(params)
+            inputs = params.model_dump(mode="json")
+            if name == "passages" and not params.queries:
+                # Preserve the original single-query handler and checkpoint signature.
+                kwargs.pop("queries")
+                inputs.pop("queries")
             handler = self._registry.tools[name]
             def operation():
                 if name in ("write", "edit"):
@@ -119,7 +124,7 @@ class SkillContext:
                 return handler(**kwargs)
 
             value = self._execution.invoke(
-                name, params.model_dump(mode="json"), spec.result,
+                name, inputs, spec.result,
                 operation, path=path,
             )
             if name in SHARED_TOOLS:

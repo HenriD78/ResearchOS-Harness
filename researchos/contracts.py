@@ -50,6 +50,7 @@ class Passage(Record):
     paper_id: Identifier
     page: int = Field(ge=1)
     text: Identifier
+    section: str | None = None
 
 
 class Ref(Record):
@@ -89,6 +90,11 @@ class RetrievalInfo(Record):
     digest: str | None = None
     embedding_requests: int = Field(default=0, ge=0)
     fallback_reason: Literal["model_missing", "unavailable", "timeout", "invalid_response"] | None = None
+    query_count: int | None = None
+    candidate_count: int | None = None
+    selected_count: int | None = None
+    section_count: int | None = None
+    estimated_evidence_tokens: int | None = None
 
 
 class Event(Record):

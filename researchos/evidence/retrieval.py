@@ -7,6 +7,7 @@ from collections import Counter
 from researchos.contracts import Paper, Passage, RetrievalInfo
 from researchos.core import deadline
 from researchos.core.events import retrieval_info
+from researchos.core.history import CHARS_PER_TOKEN
 
 from .pdf import load
 
@@ -55,15 +56,69 @@ def _bibliography(found: list[Passage]) -> set[str]:
     return ids
 
 
-def passages(paper: Paper, query: str, k: int = 4) -> list[Passage]:
+def passages(paper: Paper, query: str, k: int = 4, queries: list[str] | None = None) -> list[Passage]:
     """Return at most k passages, best first. An empty list means no evidence.
 
     "page N" in the query restricts retrieval to that one-based PDF page. A query
     without content words ("summarize this paper") returns the opening passages.
     """
     found = load(paper)
-    retrieval_info.set(RetrievalInfo(method="bm25"))
-    return rank_bm25(found, query, k)
+    questions = [query, *(queries or [])] if not PAGE.search(query) else [query]
+    selected = rank_queries(found, questions, k)
+    record_retrieval(found, selected, len(questions), RetrievalInfo(method="bm25"))
+    return selected
+
+
+def record_retrieval(found, selected, query_count, info):
+    characters = sum(len(p.model_dump_json()) for p in selected)
+    retrieval_info.set(info.model_copy(update={
+        "query_count": query_count, "candidate_count": len(found),
+        "selected_count": len(selected),
+        "section_count": len({p.section for p in selected if p.section}),
+        "estimated_evidence_tokens": (characters + CHARS_PER_TOKEN - 1) // CHARS_PER_TOKEN,
+    }))
+
+
+def complementary(rankings: list[list[Passage]], k: int) -> list[Passage]:
+    if len(rankings) == 1:
+        return rankings[0][:k]
+    selected = []
+    for ranking in rankings:
+        candidates = [p for p in ranking if p not in selected]
+        sections = {p.section for p in selected if p.section}
+        pages = {p.page for p in selected}
+        if candidates:
+            best = next((p for p in candidates[:3] if p.section and p.section not in sections), None)
+            best = best or next((p for p in candidates[:3] if p.page not in pages), candidates[0])
+            selected.append(best)
+        if len(selected) == k:
+            return selected
+    for ranking in rankings:
+        for passage in ranking:
+            if passage not in selected:
+                selected.append(passage)
+            if len(selected) == k:
+                return selected
+    return selected
+
+
+def rank_queries(found: list[Passage], questions: list[str], k: int) -> list[Passage]:
+    rankings = [rank_bm25(found, questions[0], k)]
+    for query in questions[1:]:
+        ranking = rank_bm25(found, query, len(found))
+        rankings.append(section_rank(ranking, questions[0], query, k))
+    return complementary(rankings, k)
+
+
+def section_rank(ranking: list[Passage], primary: str, query: str, k: int) -> list[Passage]:
+    """Prefer headings matching the new retrieval facet over repeated topic words."""
+    facet = set(terms(query)) - set(terms(primary))
+    def priority(p):
+        bibliography = bool(REFERENCES.match(p.section or "")) and not REFERENCES.search(primary)
+        return (bibliography, -len(facet.intersection(terms(p.section or ""))),
+                -len(facet.intersection(terms(p.text))))
+
+    return sorted(ranking, key=priority)[:k]
 
 
 def rank_bm25(found: list[Passage], query: str, k: int) -> list[Passage]:

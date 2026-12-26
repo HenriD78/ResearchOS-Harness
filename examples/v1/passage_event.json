@@ -8,6 +8,11 @@
     "method": "embeddinggemma",
     "model": "embeddinggemma-2:440m",
     "digest": "1740d08dd29c925b4290e2d1e10df4c1f9af977f637918c408f4215c23c249df",
-    "embedding_requests": 1
+    "embedding_requests": 1,
+    "query_count": 3,
+    "candidate_count": 24,
+    "selected_count": 6,
+    "section_count": 4,
+    "estimated_evidence_tokens": 2184
   }
 }

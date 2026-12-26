@@ -47,6 +47,16 @@ def test_no_match_returns_an_empty_list(paper):
     assert passages(paper, "zebrafish genome") == []
 
 
+def test_complementary_queries_cover_distinct_sections(paper):
+    found = passages(paper, "chemistry retriever", k=3,
+                     queries=["retriever evaluation accuracy", "retriever input sequences"])
+    assert len({p.id for p in found}) == len(found) == 3
+    assert {1, 3} <= set(pages(found))
+    assert any(p.section == "3 Evaluation" for p in found)
+    restricted = passages(paper, "page 1 retriever", k=3, queries=["evaluation accuracy"])
+    assert pages(restricted) == [1]
+
+
 def test_page_restricts_retrieval(paper):
     assert pages(passages(paper, "What accuracy is on page 3?")) == [3]
     assert set(pages(passages(paper, "What does page 2 say?"))) == {2}

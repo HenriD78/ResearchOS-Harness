@@ -42,6 +42,8 @@ def test_passage_event_round_trip():
     event = Event.model_validate_json(Path("examples/v1/passage_event.json").read_bytes(), strict=True)
     assert event.retrieval.method == "embeddinggemma"
     assert event.retrieval.embedding_requests == 1
+    assert event.retrieval.query_count == 3 and event.retrieval.section_count == 4
+    assert event.retrieval.estimated_evidence_tokens == 2184
     assert Event.model_validate_json(event.model_dump_json(), strict=True) == event
     assert Event(step=1, kind="tool", tool="passages", outcome="ok").retrieval is None
 

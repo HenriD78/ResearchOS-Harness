@@ -99,6 +99,14 @@ def test_semantic_ranking_cache_and_invalidation(paper, server):
     assert "Updated document" in server.embeds[-2][0]
 
 
+def test_multi_query_embeddings_are_batched(paper, server):
+    found = Retriever(Settings())(paper, "method", k=6, queries=["accuracy", "evaluation"])
+    assert len({p.id for p in found}) == len(found) == 2
+    assert server.embeds[-1] == [QUERY_PREFIX + q for q in ("method", "accuracy", "evaluation")]
+    info = retrieval_info.get()
+    assert info.query_count == 3 and info.selected_count == 2
+
+
 @pytest.mark.parametrize("cause,reason", [
     ("missing", "model_missing"), ("remote", "model_missing"),
     ("timeout", "timeout"), ("unavailable", "unavailable"),
@@ -213,7 +221,7 @@ def test_expired_retrieval_cannot_fall_back_to_bm25(paper, monkeypatch):
     monkeypatch.setattr(deadline, "monotonic", clock)
     request = Mock(model=MODEL, requests=0)
     fallback = Mock()
-    monkeypatch.setattr("researchos.evidence.semantic.rank_bm25", fallback)
+    monkeypatch.setattr("researchos.evidence.semantic.rank_queries", fallback)
 
     def expire():
         clock.return_value = 3

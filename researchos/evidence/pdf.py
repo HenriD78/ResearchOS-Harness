@@ -101,7 +101,7 @@ def require_pymupdf():
 
 
 @lru_cache(maxsize=32)
-def _pages(path: Path, digest: str) -> tuple[tuple[str, ...], ...]:
+def _pages(path: Path, digest: str) -> tuple[tuple[tuple[str, str | None], ...], ...]:
     pymupdf = require_pymupdf()
 
     # Expand ligatures: a reader searching the page types "fi", not U+FB01.
@@ -115,10 +115,20 @@ def _pages(path: Path, digest: str) -> tuple[tuple[str, ...], ...]:
             if document.needs_pass:
                 raise ToolError("NO_TEXT")
             pages = []
+            section = None
             for page in document:
                 deadline.remaining()
                 blocks = page.get_text("blocks", flags=flags)
-                pages.append(tuple(chunk([_clean(b[4]) if b[6] == 0 else "" for b in blocks])))
+                cleaned = [_clean(b[4]) if b[6] == 0 else "" for b in blocks]
+                headings = [b for b in cleaned if len(b) < HEADING_ROOM and HEADING.fullmatch(b)]
+                labeled = []
+                for text in chunk(cleaned):
+                    for heading in headings:
+                        if text == heading or text.startswith(heading + " "):
+                            section = heading
+                            break
+                    labeled.append((text, section))
+                pages.append(tuple(labeled))
             return tuple(pages)
     except (RuntimeError, ValueError):  # PyMuPDF errors derive from these.
         raise ToolError("NO_TEXT") from None
@@ -147,10 +157,10 @@ def load_versioned(paper: Paper) -> tuple[list[Passage], str]:
     found = []
     for number, chunks in enumerate(pages, 1):
         deadline.remaining()
-        for index, text in enumerate(chunks, 1):
+        for index, (text, section) in enumerate(chunks, 1):
             version = hashlib.sha256(digest_bytes + text.encode()).hexdigest()[:32]
             found.append(Passage(id=f"{paper.id}-p{number}-{index}@{version}",
-                                 paper_id=paper.id, page=number, text=text))
+                                 paper_id=paper.id, page=number, text=text, section=section))
     if not any(c.isalpha() for p in found for c in p.text):
         raise ToolError("NO_TEXT")
     return found, digest

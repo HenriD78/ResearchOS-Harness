@@ -86,7 +86,7 @@ def test_reference_is_bound_to_pdf_and_extracted_text(tmp_path, monkeypatch):
     updated = load(paper(path))
     assert updated[0].text == original.text and updated[0].id != original.id
     assert not check_refs([ref], updated)
-    monkeypatch.setattr(pdf, "_pages", lambda *_: (("The same quote. More text.",),))
+    monkeypatch.setattr(pdf, "_pages", lambda *_: ((("The same quote. More text.", None),),))
     assert load(paper(path))[0].id != updated[0].id
 
 

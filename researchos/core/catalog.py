@@ -47,10 +47,11 @@ def with_workspace_pdfs(plugins: list[Plugin], workspace: Workspace) -> list[Plu
         return Paper(id=paper_id, title=path.stem.strip() or path.name, year=0, abstract="",
                      source_url="", pdf_path=path)
 
-    def passages(paper, query, k=4):
+    def passages(paper, query, k=4, queries=None):
         if pdf_name(paper.id) and lookup(paper.id) != paper:
             raise Stop("PDF no longer matches the selected paper.")
-        return reader.tools["passages"](paper=paper, query=query, k=k)
+        extra = {"queries": queries} if queries else {}
+        return reader.tools["passages"](paper=paper, query=query, k=k, **extra)
 
     def unavailable(plan, ctx):
         raise Stop("Discovery is unavailable.")
