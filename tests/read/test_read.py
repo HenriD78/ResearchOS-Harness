@@ -10,7 +10,7 @@ pytest.importorskip("pymupdf")
 from examples.reading.demo import PAGES, catalog, write_pdf
 from researchos import read
 from researchos.bootstrap import build
-from researchos.contracts import Paper, Request
+from researchos.contracts import Paper, Request, ToolError
 from researchos.core.config import Settings
 
 GOOD = {"statement": "It reaches 84% accuracy on the test split.", "passage_id": "P01-p2-1",
@@ -396,7 +396,9 @@ def test_workspace_entry_points_and_historical_replay(tmp_path, monkeypatch):
     finally:
         bootstrap._default.cache_clear()
 
-    assert "paper" not in build(settings, workspace_pdfs=False).registry.tools
+    assert "paper" not in build(settings, plugins=[], workspace_pdfs=False).registry.tools
+    with pytest.raises(ToolError, match="NOT_FOUND"):
+        build(settings, workspace_pdfs=False).registry.tools["paper"](paper_id=selected)
     assert "paper" not in build(settings, plugins=[read.plugin()]).registry.tools
     assert "paper" in build(settings, plugins=[read.plugin()], workspace_pdfs=True).registry.tools
     demo = bootstrap.build_cli(settings, demo=True)
