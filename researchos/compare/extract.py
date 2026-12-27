@@ -99,6 +99,17 @@ def _locate(quote: str, text: str) -> str | None:
     return None
 
 
+def _row(quote: str, text: str) -> str:
+    """Start a quote from a rebuilt table at the row name, and end it with a whole cell."""
+    inner = quote.strip("| ")
+    for line in map(squash, text.split("\n")):
+        at = line.find(inner)
+        if at >= 0 and line.startswith("| "):
+            end = line.find(" |", at + len(inner))
+            return line[2:end] if end >= 0 else line[2:].removesuffix(" |")
+    return quote
+
+
 def _quote(result: Result, labeled: dict[str, Passage]) -> tuple[Ref | None, str]:
     passage = labeled.get(result.passage_id)
     if passage is None:
@@ -106,6 +117,7 @@ def _quote(result: Result, labeled: dict[str, Passage]) -> tuple[Ref | None, str
     quote = _locate(result.quote, passage.text)
     if quote is None:
         return None, f"the quote is not in passage {result.passage_id}"
+    quote = _row(quote, passage.text)
     if len(WORD.findall(quote)) < MIN_QUOTE_WORDS:
         return None, "the quote is too short to identify the result"
     if TABLE_ROW.search(quote):

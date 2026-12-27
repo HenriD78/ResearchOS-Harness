@@ -8,6 +8,8 @@ from pathlib import Path
 from researchos.contracts import MissingDependencyError, Paper, Passage, ToolError
 from researchos.core import deadline
 
+from .tables import CAPTION as TABLE, rebuild
+
 MAX_CHARS = 1200    # longest passage before splitting at a sentence
 PARAGRAPH = 200     # shorter blocks are headings, captions or table rows
 HEADING_ROOM = 80   # a buffer this short is a heading for the next paragraph
@@ -128,6 +130,10 @@ def _pages(path: Path, digest: str) -> tuple[tuple[tuple[str, str | None], ...],
                             section = heading
                             break
                     labeled.append((text, section))
+                # Added after the page's own passages, whose text and IDs stay the same.
+                if any(TABLE.search(text) for text in cleaned):
+                    words = page.get_text("words", flags=flags)
+                    labeled.extend((text, section) for text in rebuild(words, MAX_CHARS))
                 pages.append(tuple(labeled))
             return tuple(pages)
     except (RuntimeError, ValueError):  # PyMuPDF errors derive from these.

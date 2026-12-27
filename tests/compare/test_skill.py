@@ -142,4 +142,4 @@ def test_search_reaches_the_results_section(run):
 
 def test_plugin_is_installed_by_default(tmp_path):
     app = build(Settings(session_dir=tmp_path), model=Model())
-    assert app.registry.skills["compare"].version == "2" and "compare" in app.registry.tools
+    assert app.registry.skills["compare"].version == "3" and "compare" in app.registry.tools

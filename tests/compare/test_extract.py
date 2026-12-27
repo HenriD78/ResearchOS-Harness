@@ -175,3 +175,30 @@ def test_extracted_findings_work_with_the_rules():
                                  split="validation"), other)
     assert compare(left, right).verdict == "incompatible"
     assert compare(left, to_finding(None, other)[0]).verdict == "insufficient"
+
+
+REBUILT = ("Table 1: Results of the method on various tasks.\n"
+           "| Dialogue Response | GPT-3.5 Base: 36.4 | ChatGPT Base: 40.1 | ChatGPT +Refine: 59.9 |\n"
+           "| Constrained Generation | GPT-3.5 Base: 28.0 | ChatGPT Base: 44.0 | ChatGPT +Refine: 67.0 |")
+
+
+@pytest.mark.parametrize("quote", [
+    "ChatGPT +Refine: 67.0", "Constrained Generation | GPT-3.5 Base: 28.0 | ChatGPT Base: 44.0 | ChatGPT +Refine: 67.0",
+])
+def test_rebuilt_table_row_is_cited_from_its_name(quote):
+    found, _ = to_finding(result(quote=quote, value=67.0, unit=None, metric=None, dataset=None, split=None,
+                                 protocol=None), labeled(REBUILT))
+    assert found.value == 67.0
+    assert found.ref.quote == REBUILT.split("\n")[2].strip("| ")
+    assert check_refs([found.ref], [passage(REBUILT)])
+
+
+@pytest.mark.parametrize("quote", ["ChatGPT Base: 44.0", "| ChatGPT Base: 44.0 |"])
+def test_rebuilt_table_quote_stops_after_the_reported_value(quote):
+    found, _ = to_finding(result(quote=quote, value=44.0, unit=None), labeled(REBUILT))
+    assert found.ref.quote == "Constrained Generation | GPT-3.5 Base: 28.0 | ChatGPT Base: 44.0"
+
+
+def test_value_from_another_rebuilt_row_is_withheld():
+    found, problems = to_finding(result(quote="ChatGPT Base: 44.0", value=40.1, unit=None), labeled(REBUILT))
+    assert found == Finding() and "does not contain the value" in problems[0]

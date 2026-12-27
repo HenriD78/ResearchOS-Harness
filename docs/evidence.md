@@ -42,6 +42,10 @@ Models often change a dash, a capital or a line-end hyphen when they copy. Call
 1. PyMuPDF extracts text blocks page by page. Headings join their paragraph and captions
    join their table. Blocks above 1,200 characters split at sentence ends. Text never
    joins across an omitted figure, so each passage is continuous text on its page.
+   `tables.py` then adds extra passages for tables whose columns are clear. It matches each
+   number with the header above it, using word positions, and writes one line per row, such as
+   `| Constrained Generation | ChatGPT Base: 44.0 | ChatGPT +SELF-REFINE: 67.0 |`. The original
+   passages keep their text and IDs.
 2. EmbeddingGemma ranks passages by cosine similarity using locally cached document vectors.
    BM25 ranks passages after light stemming when embeddings are unavailable or disabled.
    Reference-list entries get 20% of their BM25 score. Page-only and summary queries without
@@ -132,7 +136,12 @@ close to the 180-second timeout. Later calls took 1 to 7 seconds.
   page. A person must judge whether they support the statement. Example from development:
   the model reported ReAct's average success rate as 71%, while the quote says "the *best*
   ReAct trial achieves an average success rate of 71%".
-- **Tables lose their columns.** Rows become plain text such as `92 58 96 86 78 41 71`. In
+- **Rebuilt table rows are not word-for-word text.** Their words and numbers come from the
+  page, but the order and the `|` separators are added. `check_refs` verifies such a quote against
+  the rebuilt passage, so a reader must find the row and the column on the page.
+- **Some tables still lose their columns.** Only tables with a "Table N" caption and clear
+  headers are rebuilt. Repeated row names, unclear columns and rotated tables are left out.
+  Without a rebuilt passage, rows become plain text such as `92 58 96 86 78 41 71`. In
   development a local 4B model reported the wrong row, then the wrong column, under a genuine
   quote. The reading skill now withholds claims that rest on such a row, so many table
   questions end as `insufficient`. `check_refs` does not apply this rule. A comparison that
