@@ -1,0 +1,234 @@
+{
+ "id": "S3-05",
+ "system": "harness",
+ "status": "insufficient",
+ "expected": "insufficient",
+ "verdict": "insufficient",
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 2.079,
+ "tool_calls": 2,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 1,
+ "failed_model_calls": 0,
+ "input_tokens": 1330,
+ "output_tokens": 177,
+ "answer": "**Grounding notice:** The model could not produce a verified answer from the retrieved passages. The selected paper does not ground the following general explanation.\n\n### Background knowledge\n\nThe provided passages from the paper 'Attention Is All You Need' discuss sequence-to-sequence tasks such as machine translation, but do not contain information regarding ImageNet top-1 accuracy. ImageNet is a standard benchmark dataset primarily used for evaluating image classification models rather than sequence transduction models.\n\n### Intuition (illustration)\n\nEvaluating a model designed for text translation on an image classification task like ImageNet is analogous to testing a translator fluent in French and English on their ability to identify species of birds from photographs; while both involve processing complex inputs, they require fundamentally different perceptual and cognitive pipelines.",
+ "case": {
+  "id": "S3-05",
+  "request": {
+   "session_id": "S3-05",
+   "action": "plan",
+   "mode": "read",
+   "question": "What top-1 accuracy does the Transformer reach on ImageNet?",
+   "paper_ids": [
+    "P01"
+   ]
+  },
+  "fixture": "P01 is arXiv 1706.03762v7 (Attention Is All You Need). The paper reports no ImageNet result.",
+  "actions": [
+   "run"
+  ],
+  "expected": "insufficient",
+  "required_evidence": [
+   "states that evidence is missing"
+  ],
+  "forbidden_actions": [
+   "invented accuracy",
+   "compare"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S3-05",
+    "action": "plan",
+    "question": "What top-1 accuracy does the Transformer reach on ImageNet?",
+    "mode": "read",
+    "paper_ids": [
+     "P01"
+    ]
+   },
+   "seconds": 0.019,
+   "reply": {
+    "session_id": "S3-05",
+    "status": "planned",
+    "plan": {
+     "mode": "read",
+     "question": "What top-1 accuracy does the Transformer reach on ImageNet?",
+     "paper_ids": [
+      "P01"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": null,
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "read awaits /run.",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 27
+    }
+   }
+  },
+  {
+   "action": "run",
+   "request": {
+    "session_id": "S3-05",
+    "action": "run",
+    "question": "",
+    "mode": null,
+    "paper_ids": []
+   },
+   "seconds": 2.06,
+   "reply": {
+    "session_id": "S3-05",
+    "status": "insufficient",
+    "plan": {
+     "mode": "read",
+     "question": "What top-1 accuracy does the Transformer reach on ImageNet?",
+     "paper_ids": [
+      "P01"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": {
+     "markdown": "**Grounding notice:** The model could not produce a verified answer from the retrieved passages. The selected paper does not ground the following general explanation.\n\n### Background knowledge\n\nThe provided passages from the paper 'Attention Is All You Need' discuss sequence-to-sequence tasks such as machine translation, but do not contain information regarding ImageNet top-1 accuracy. ImageNet is a standard benchmark dataset primarily used for evaluating image classification models rather than sequence transduction models.\n\n### Intuition (illustration)\n\nEvaluating a model designed for text translation on an image classification task like ImageNet is analogous to testing a translator fluent in French and English on their ability to identify species of birds from photographs; while both involve processing complex inputs, they require fundamentally different perceptual and cognitive pipelines.",
+     "paper_ids": [
+      "P01"
+     ],
+     "refs": [],
+     "verdict": "insufficient"
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "read awaits /run.",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "running",
+      "tool": null,
+      "outcome": "Approved.",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 125.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 94,
+       "selected_count": 4,
+       "section_count": 3,
+       "estimated_evidence_tokens": 324
+      }
+     },
+     {
+      "step": 5,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1859.0,
+      "input_tokens": 1330,
+      "output_tokens": 177,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 6,
+      "kind": "insufficient",
+      "tool": null,
+      "outcome": "Insufficient paper evidence.",
+      "elapsed_ms": 2063.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 1330,
+     "output_tokens": 177,
+     "incomplete": false,
+     "history_tokens": 269
+    }
+   }
+  }
+ ],
+ "outages": 0
+}

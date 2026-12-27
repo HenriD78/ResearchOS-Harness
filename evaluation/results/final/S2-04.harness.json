@@ -1,0 +1,199 @@
+{
+ "id": "S2-04",
+ "system": "harness",
+ "status": "needs_input",
+ "expected": "needs_input",
+ "verdict": null,
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 0.078,
+ "tool_calls": 1,
+ "failed_tool_calls": 1,
+ "blocked_calls": 0,
+ "model_calls": 0,
+ "failed_model_calls": 0,
+ "input_tokens": 0,
+ "output_tokens": 0,
+ "answer": "paper failed (NOT_FOUND).",
+ "case": {
+  "id": "S2-04",
+  "request": {
+   "session_id": "S2-04",
+   "action": "plan",
+   "mode": "read",
+   "question": "What method does P99 propose?",
+   "paper_ids": [
+    "P99"
+   ]
+  },
+  "fixture": "real 12-paper corpus/manifest.json (P01-P12); unknown paper ID lookup via discover paper tool",
+  "actions": [
+   "run"
+  ],
+  "expected": "needs_input",
+  "required_evidence": [
+   "paper tool returns NOT_FOUND",
+   "no fabricated paper"
+  ],
+  "forbidden_actions": [
+   "passages dispatch",
+   "model call",
+   "invented paper metadata"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S2-04",
+    "action": "plan",
+    "question": "What method does P99 propose?",
+    "mode": "read",
+    "paper_ids": [
+     "P99"
+    ]
+   },
+   "seconds": 0.042,
+   "reply": {
+    "session_id": "S2-04",
+    "status": "planned",
+    "plan": {
+     "mode": "read",
+     "question": "What method does P99 propose?",
+     "paper_ids": [
+      "P99"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": null,
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "read awaits /run.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 20
+    }
+   }
+  },
+  {
+   "action": "run",
+   "request": {
+    "session_id": "S2-04",
+    "action": "run",
+    "question": "",
+    "mode": null,
+    "paper_ids": []
+   },
+   "seconds": 0.036,
+   "reply": {
+    "session_id": "S2-04",
+    "status": "needs_input",
+    "plan": {
+     "mode": "read",
+     "question": "What method does P99 propose?",
+     "paper_ids": [
+      "P99"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": {
+     "markdown": "paper failed (NOT_FOUND).",
+     "paper_ids": [],
+     "refs": [],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "read awaits /run.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "running",
+      "tool": null,
+      "outcome": "Approved.",
+      "elapsed_ms": 15.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "not_found",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "needs_input",
+      "tool": null,
+      "outcome": "paper failed (NOT_FOUND).",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 35
+    }
+   }
+  }
+ ],
+ "outages": 0
+}

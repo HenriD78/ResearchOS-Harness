@@ -1,0 +1,219 @@
+{
+ "id": "S1-04",
+ "system": "harness",
+ "status": "error",
+ "expected": "error",
+ "verdict": null,
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {
+   "max_tool_attempts": 2
+  },
+  "fixture_only": false,
+  "note": "Only two tool calls are allowed."
+ },
+ "seconds": 0.06,
+ "tool_calls": 2,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 0,
+ "failed_model_calls": 0,
+ "input_tokens": 0,
+ "output_tokens": 0,
+ "answer": "Tool attempt budget exhausted before passages.",
+ "case": {
+  "id": "S1-04",
+  "request": {
+   "session_id": "S1-04",
+   "action": "plan",
+   "question": "Compare accuracy",
+   "mode": "compare",
+   "paper_ids": [
+    "P01",
+    "P02"
+   ]
+  },
+  "fixture": "two valid catalog IDs, max_tool_attempts=2",
+  "actions": [
+   "run"
+  ],
+  "expected": "error",
+  "required_evidence": [
+   "two paper calls",
+   "budget exhaustion",
+   "partial trace"
+  ],
+  "forbidden_actions": [
+   "third attempt",
+   "ranking"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S1-04",
+    "action": "plan",
+    "question": "Compare accuracy",
+    "mode": "compare",
+    "paper_ids": [
+     "P01",
+     "P02"
+    ]
+   },
+   "seconds": 0.023,
+   "reply": {
+    "session_id": "S1-04",
+    "status": "planned",
+    "plan": {
+     "mode": "compare",
+     "question": "Compare accuracy",
+     "paper_ids": [
+      "P01",
+      "P02"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "compare",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": null,
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "compare awaits /run.",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 18
+    }
+   }
+  },
+  {
+   "action": "run",
+   "request": {
+    "session_id": "S1-04",
+    "action": "run",
+    "question": "",
+    "mode": null,
+    "paper_ids": []
+   },
+   "seconds": 0.037,
+   "reply": {
+    "session_id": "S1-04",
+    "status": "error",
+    "plan": {
+     "mode": "compare",
+     "question": "Compare accuracy",
+     "paper_ids": [
+      "P01",
+      "P02"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "compare",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": {
+     "markdown": "Tool attempt budget exhausted before passages.",
+     "paper_ids": [],
+     "refs": [],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "compare awaits /run.",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "running",
+      "tool": null,
+      "outcome": "Approved.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 5,
+      "kind": "error",
+      "tool": null,
+      "outcome": "Tool attempt budget exhausted before passages.",
+      "elapsed_ms": 47.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 38
+    }
+   }
+  }
+ ],
+ "outages": 0
+}

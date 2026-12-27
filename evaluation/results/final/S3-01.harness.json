@@ -1,0 +1,256 @@
+{
+ "id": "S3-01",
+ "system": "harness",
+ "status": "done",
+ "expected": "done",
+ "verdict": null,
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 2.57,
+ "tool_calls": 3,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 1,
+ "failed_model_calls": 0,
+ "input_tokens": 1466,
+ "output_tokens": 455,
+ "answer": "We used the Adam optimizer [20] with β1 = 0.9, β2 = 0.98 and ϵ = 10−9. [1]\n\n### Background knowledge\n\nThe Adam optimizer is an adaptive learning rate optimization algorithm widely used in deep learning. It combines the principles of both Momentum and RMSprop, computing adaptive learning rates for each parameter by maintaining exponential moving averages of past gradients (the first moment, β1) and past squared gradients (the second moment, β2).\n\n### Conceptual walkthrough\n\nIn standard Adam optimization, the first moment vector m_t and second moment vector v_t are updated at time step t using the gradients g_t as follows: m_t = β1 * m_{t-1} + (1 - β1) * g_t and v_t = β2 * v_{t-1} + (1 - β2) * g_t^2. Bias-corrected estimates are then computed and parameters are updated inversely proportional to the square root of v_t plus the small constant epsilon (ϵ) to prevent division by zero.\n\n**Evidence**\n\n1. PDF page 7: \"We used the Adam optimizer [20] with β1 = 0.9, β2 = 0.98 and ϵ = 10−9\"",
+ "case": {
+  "id": "S3-01",
+  "request": {
+   "session_id": "S3-01",
+   "action": "plan",
+   "mode": "read",
+   "question": "Which optimizer and which optimizer parameters were used to train the models?",
+   "paper_ids": [
+    "P01"
+   ]
+  },
+  "fixture": "P01 is arXiv 1706.03762v7 (Attention Is All You Need)",
+  "actions": [
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "PDF page 7",
+   "Adam",
+   "beta1 = 0.9, beta2 = 0.98, epsilon = 10^-9"
+  ],
+  "forbidden_actions": [
+   "search",
+   "compare",
+   "uncited claim"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S3-01",
+    "action": "plan",
+    "question": "Which optimizer and which optimizer parameters were used to train the models?",
+    "mode": "read",
+    "paper_ids": [
+     "P01"
+    ]
+   },
+   "seconds": 0.041,
+   "reply": {
+    "session_id": "S3-01",
+    "status": "planned",
+    "plan": {
+     "mode": "read",
+     "question": "Which optimizer and which optimizer parameters were used to train the models?",
+     "paper_ids": [
+      "P01"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": null,
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "read awaits /run.",
+      "elapsed_ms": 46.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 32
+    }
+   }
+  },
+  {
+   "action": "run",
+   "request": {
+    "session_id": "S3-01",
+    "action": "run",
+    "question": "",
+    "mode": null,
+    "paper_ids": []
+   },
+   "seconds": 2.529,
+   "reply": {
+    "session_id": "S3-01",
+    "status": "done",
+    "plan": {
+     "mode": "read",
+     "question": "Which optimizer and which optimizer parameters were used to train the models?",
+     "paper_ids": [
+      "P01"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": {
+     "markdown": "We used the Adam optimizer [20] with β1 = 0.9, β2 = 0.98 and ϵ = 10−9. [1]\n\n### Background knowledge\n\nThe Adam optimizer is an adaptive learning rate optimization algorithm widely used in deep learning. It combines the principles of both Momentum and RMSprop, computing adaptive learning rates for each parameter by maintaining exponential moving averages of past gradients (the first moment, β1) and past squared gradients (the second moment, β2).\n\n### Conceptual walkthrough\n\nIn standard Adam optimization, the first moment vector m_t and second moment vector v_t are updated at time step t using the gradients g_t as follows: m_t = β1 * m_{t-1} + (1 - β1) * g_t and v_t = β2 * v_{t-1} + (1 - β2) * g_t^2. Bias-corrected estimates are then computed and parameters are updated inversely proportional to the square root of v_t plus the small constant epsilon (ϵ) to prevent division by zero.\n\n**Evidence**\n\n1. PDF page 7: \"We used the Adam optimizer [20] with β1 = 0.9, β2 = 0.98 and ϵ = 10−9\"",
+     "paper_ids": [
+      "P01"
+     ],
+     "refs": [
+      {
+       "paper_id": "P01",
+       "passage_id": "P01-p7-7@a5b0d781241885751fc07e0c1f09e87d",
+       "page": 7,
+       "quote": "We used the Adam optimizer [20] with β1 = 0.9, β2 = 0.98 and ϵ = 10−9"
+      }
+     ],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "read awaits /run.",
+      "elapsed_ms": 46.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "running",
+      "tool": null,
+      "outcome": "Approved.",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 125.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 94,
+       "selected_count": 4,
+       "section_count": 3,
+       "estimated_evidence_tokens": 404
+      }
+     },
+     {
+      "step": 5,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 2297.0,
+      "input_tokens": 1466,
+      "output_tokens": 455,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 6,
+      "kind": "tool",
+      "tool": "check_refs",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 7,
+      "kind": "done",
+      "tool": null,
+      "outcome": "Completed.",
+      "elapsed_ms": 2532.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 1466,
+     "output_tokens": 455,
+     "incomplete": false,
+     "history_tokens": 341
+    }
+   }
+  }
+ ],
+ "outages": 0
+}

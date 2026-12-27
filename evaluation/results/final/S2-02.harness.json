@@ -1,0 +1,195 @@
+{
+ "id": "S2-02",
+ "system": "harness",
+ "status": "done",
+ "expected": "done",
+ "verdict": null,
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 0.073,
+ "tool_calls": 1,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 0,
+ "failed_model_calls": 0,
+ "input_tokens": 0,
+ "output_tokens": 0,
+ "answer": "| ID | Title | Year | Matched terms |\n|---|---|---|---|\n| P11 | Chain-of-Thought Prompting Elicits Reasoning in Large Language Models | 2022 | chain, reasoning, thought |\n| P02 | ReAct: Synergizing Reasoning and Acting in Language Models | 2022 | chain, reasoning, thought |\n| P04 | Large Language Models Cannot Self-Correct Reasoning Yet | 2023 | reasoning |\n| P03 | Self-Refine: Iterative Refinement with Self-Feedback | 2023 | reasoning |\n| P08 | Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection | 2023 | reasoning |",
+ "case": {
+  "id": "S2-02",
+  "request": {
+   "session_id": "S2-02",
+   "action": "plan",
+   "mode": "discover",
+   "question": "chain of thought reasoning"
+  },
+  "fixture": "real 12-paper corpus/manifest.json (P01-P12); topic query",
+  "actions": [
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "deterministic ranking P11, P02, P04, P03, P08",
+   "P11 ranked first",
+   "chain, reasoning, thought"
+  ],
+  "forbidden_actions": [
+   "tool before approval",
+   "model call",
+   "invented paper ID"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S2-02",
+    "action": "plan",
+    "question": "chain of thought reasoning",
+    "mode": "discover",
+    "paper_ids": []
+   },
+   "seconds": 0.039,
+   "reply": {
+    "session_id": "S2-02",
+    "status": "planned",
+    "plan": {
+     "mode": "discover",
+     "question": "chain of thought reasoning",
+     "paper_ids": [],
+     "allowed_tools": [
+      "search",
+      "paper",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": null,
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "discover awaits /run.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 14
+    }
+   }
+  },
+  {
+   "action": "run",
+   "request": {
+    "session_id": "S2-02",
+    "action": "run",
+    "question": "",
+    "mode": null,
+    "paper_ids": []
+   },
+   "seconds": 0.034,
+   "reply": {
+    "session_id": "S2-02",
+    "status": "done",
+    "plan": {
+     "mode": "discover",
+     "question": "chain of thought reasoning",
+     "paper_ids": [],
+     "allowed_tools": [
+      "search",
+      "paper",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": {
+     "markdown": "| ID | Title | Year | Matched terms |\n|---|---|---|---|\n| P11 | Chain-of-Thought Prompting Elicits Reasoning in Large Language Models | 2022 | chain, reasoning, thought |\n| P02 | ReAct: Synergizing Reasoning and Acting in Language Models | 2022 | chain, reasoning, thought |\n| P04 | Large Language Models Cannot Self-Correct Reasoning Yet | 2023 | reasoning |\n| P03 | Self-Refine: Iterative Refinement with Self-Feedback | 2023 | reasoning |\n| P08 | Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection | 2023 | reasoning |",
+     "paper_ids": [
+      "P11",
+      "P02",
+      "P04",
+      "P03",
+      "P08"
+     ],
+     "refs": [],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "discover awaits /run.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "running",
+      "tool": null,
+      "outcome": "Approved.",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "search",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "done",
+      "tool": null,
+      "outcome": "Completed.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 172
+    }
+   }
+  }
+ ],
+ "outages": 0
+}

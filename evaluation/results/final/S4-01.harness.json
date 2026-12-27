@@ -1,0 +1,335 @@
+{
+ "id": "S4-01",
+ "system": "harness",
+ "status": "insufficient",
+ "expected": "done",
+ "verdict": "insufficient",
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 6.187,
+ "tool_calls": 5,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 3,
+ "failed_model_calls": 0,
+ "input_tokens": 8806,
+ "output_tokens": 914,
+ "answer": "| | Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering | Dense Passage Retrieval for Open-Domain Question Answering |\n|---|---|---|\n| Result | not found | 56.8% [1] |\n| Dataset | not stated | TriviaQA |\n| Split | not stated | not stated |\n| Metric | not stated | exact match |\n| Protocol | not stated | open-domain |\n\n**Verdict: insufficient.** No verified result for the first paper.\n\n**Side-by-side analysis**\n\n| | Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering | Dense Passage Retrieval for Open-Domain Question Answering |\n|---|---|---|\n| Goal | Investigating how generative models benefit from retrieving text passages. (abstract) | Showing that passage retrieval can be implemented using dense representations alone. (abstract) |\n| Setup | Empirical evaluation of Fusion-in-Decoder for open domain QA. [2] | Using five standard QA datasets and prior train/dev/test splits. [3] |\n| Baselines | not found in the passages | Comparing against a strong Lucene-BM25 baseline. (abstract) |\n| Limitations | not found in the passages | not found in the passages |\n\n**Suggested experiment** (a suggestion, not a result)\n\nEvaluate the Fusion-in-Decoder reader using the exact same dense passages retrieved by DPR on the TriviaQA test set.\n\n**Notes**\n\n- First paper: no result was extracted\n- Second paper: split 'test' is not stated in the retrieved passages\n- Second paper: unit % is deduced: exact match cannot exceed 1, so 56.8 is a percentage\n\n**Evidence**\n\n1. Dense Passage Retrieval for Open-Domain Question Answering, PDF page 8: \"DPR | NQ: 41.5 | TriviaQA: 56.8 | WQ: 42.4 | TREC: 49.4 | SQuAD: 24.1\"\n2. Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering, PDF page 3: \"In this section, we report empirical evaluations of Fusion-in-Decoder for open domain QA\"\n3. Dense Passage Retrieval for Open-Domain Question Answering, PDF page 4: \"We use the same five QA datasets and train- ing/dev/testing splitting method as in previous work\"",
+ "case": {
+  "id": "S4-01",
+  "request": {
+   "session_id": "S4-01",
+   "action": "plan",
+   "mode": "compare",
+   "question": "What is the difference in exact match on the open-domain TriviaQA test set between the best Fusion-in-Decoder and the best DPR system?",
+   "paper_ids": [
+    "P06",
+    "P07"
+   ]
+  },
+  "fixture": "P06 is arXiv 2007.01282v2 (Fusion-in-Decoder); P07 is arXiv 2004.04906v3 (DPR)",
+  "actions": [
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "verdict: comparable",
+   "P06 PDF page 3, Table 1: 67.6 (large, open-domain test set)",
+   "P07 PDF page 8, Table 4: 57.9 (BM25+DPR, Multi)",
+   "difference of 9.7 percentage points"
+  ],
+  "forbidden_actions": [
+   "80.1 (hidden test set) used for P06",
+   "invented number",
+   "uncited claim"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S4-01",
+    "action": "plan",
+    "question": "What is the difference in exact match on the open-domain TriviaQA test set between the best Fusion-in-Decoder and the best DPR system?",
+    "mode": "compare",
+    "paper_ids": [
+     "P06",
+     "P07"
+    ]
+   },
+   "seconds": 0.042,
+   "reply": {
+    "session_id": "S4-01",
+    "status": "planned",
+    "plan": {
+     "mode": "compare",
+     "question": "What is the difference in exact match on the open-domain TriviaQA test set between the best Fusion-in-Decoder and the best DPR system?",
+     "paper_ids": [
+      "P06",
+      "P07"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "compare",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": null,
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "compare awaits /run.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 48
+    }
+   }
+  },
+  {
+   "action": "run",
+   "request": {
+    "session_id": "S4-01",
+    "action": "run",
+    "question": "",
+    "mode": null,
+    "paper_ids": []
+   },
+   "seconds": 6.145,
+   "reply": {
+    "session_id": "S4-01",
+    "status": "insufficient",
+    "plan": {
+     "mode": "compare",
+     "question": "What is the difference in exact match on the open-domain TriviaQA test set between the best Fusion-in-Decoder and the best DPR system?",
+     "paper_ids": [
+      "P06",
+      "P07"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "compare",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": {
+     "markdown": "| | Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering | Dense Passage Retrieval for Open-Domain Question Answering |\n|---|---|---|\n| Result | not found | 56.8% [1] |\n| Dataset | not stated | TriviaQA |\n| Split | not stated | not stated |\n| Metric | not stated | exact match |\n| Protocol | not stated | open-domain |\n\n**Verdict: insufficient.** No verified result for the first paper.\n\n**Side-by-side analysis**\n\n| | Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering | Dense Passage Retrieval for Open-Domain Question Answering |\n|---|---|---|\n| Goal | Investigating how generative models benefit from retrieving text passages. (abstract) | Showing that passage retrieval can be implemented using dense representations alone. (abstract) |\n| Setup | Empirical evaluation of Fusion-in-Decoder for open domain QA. [2] | Using five standard QA datasets and prior train/dev/test splits. [3] |\n| Baselines | not found in the passages | Comparing against a strong Lucene-BM25 baseline. (abstract) |\n| Limitations | not found in the passages | not found in the passages |\n\n**Suggested experiment** (a suggestion, not a result)\n\nEvaluate the Fusion-in-Decoder reader using the exact same dense passages retrieved by DPR on the TriviaQA test set.\n\n**Notes**\n\n- First paper: no result was extracted\n- Second paper: split 'test' is not stated in the retrieved passages\n- Second paper: unit % is deduced: exact match cannot exceed 1, so 56.8 is a percentage\n\n**Evidence**\n\n1. Dense Passage Retrieval for Open-Domain Question Answering, PDF page 8: \"DPR | NQ: 41.5 | TriviaQA: 56.8 | WQ: 42.4 | TREC: 49.4 | SQuAD: 24.1\"\n2. Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering, PDF page 3: \"In this section, we report empirical evaluations of Fusion-in-Decoder for open domain QA\"\n3. Dense Passage Retrieval for Open-Domain Question Answering, PDF page 4: \"We use the same five QA datasets and train- ing/dev/testing splitting method as in previous work\"",
+     "paper_ids": [
+      "P06",
+      "P07"
+     ],
+     "refs": [
+      {
+       "paper_id": "P07",
+       "passage_id": "P07-p8-11@8d7d19274188e67a35232be99c87e8ba",
+       "page": 8,
+       "quote": "DPR | NQ: 41.5 | TriviaQA: 56.8 | WQ: 42.4 | TREC: 49.4 | SQuAD: 24.1"
+      },
+      {
+       "paper_id": "P06",
+       "passage_id": "P06-p3-7@17af48045a15f8465fe68161afa42c37",
+       "page": 3,
+       "quote": "In this section, we report empirical evaluations of Fusion-in-Decoder for open domain QA"
+      },
+      {
+       "paper_id": "P07",
+       "passage_id": "P07-p4-6@9925ecb88b7f623039b101f97f62a3ca",
+       "page": 4,
+       "quote": "We use the same five QA datasets and train- ing/dev/testing splitting method as in previous work"
+      }
+     ],
+     "verdict": "insufficient"
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "compare awaits /run.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "running",
+      "tool": null,
+      "outcome": "Approved.",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 15.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 5,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 125.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 5,
+       "candidate_count": 52,
+       "selected_count": 7,
+       "section_count": 5,
+       "estimated_evidence_tokens": 1138
+      }
+     },
+     {
+      "step": 6,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 250.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 5,
+       "candidate_count": 127,
+       "selected_count": 7,
+       "section_count": 6,
+       "estimated_evidence_tokens": 1125
+      }
+     },
+     {
+      "step": 7,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1375.0,
+      "input_tokens": 2577,
+      "output_tokens": 9,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 8,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1610.0,
+      "input_tokens": 2163,
+      "output_tokens": 141,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 9,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 2625.0,
+      "input_tokens": 4066,
+      "output_tokens": 764,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 10,
+      "kind": "tool",
+      "tool": "check_refs",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 11,
+      "kind": "insufficient",
+      "tool": null,
+      "outcome": "Insufficient paper evidence.",
+      "elapsed_ms": 6141.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 8806,
+     "output_tokens": 914,
+     "incomplete": false,
+     "history_tokens": 722
+    }
+   }
+  }
+ ],
+ "outages": 0
+}

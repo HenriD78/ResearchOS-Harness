@@ -1,0 +1,336 @@
+{
+ "id": "S4-03",
+ "system": "harness",
+ "status": "insufficient",
+ "expected": "done",
+ "verdict": "insufficient",
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 6.234,
+ "tool_calls": 5,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 3,
+ "failed_model_calls": 0,
+ "input_tokens": 9935,
+ "output_tokens": 692,
+ "answer": "| | Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection | Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks |\n|---|---|---|\n| Result | not found | not found |\n| Dataset | not stated | not stated |\n| Split | not stated | not stated |\n| Metric | not stated | not stated |\n| Protocol | not stated | not stated |\n\n**Verdict: insufficient.** No verified result for the first and second paper.\n\n**Side-by-side analysis**\n\n| | Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection | Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks |\n|---|---|---|\n| Goal | Introduce Self-RAG to enhance quality and factuality through retrieval and self-reflection. (abstract) | Explore a fine-tuning recipe for retrieval-augmented generation models combining memory types. (abstract) |\n| Setup | Evaluations are conducted zero-shot across downstream tasks without few-shot demonstrations. [1] | Models are evaluated on open-domain QA reporting Exact Match scores on standard splits. [2] |\n| Baselines | Evaluated against models such as Alpaca and Llama2-Chat. [3] | not found in the passages |\n| Limitations | not found in the passages | not found in the passages |\n\n**Notes**\n\n- First paper: no result was extracted\n- Second paper: no result was extracted\n\n**Evidence**\n\n1. Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection, PDF page 6: \"Throughout these experiments, we conduct zero-shot evaluations, where we provide instruc- tions describing tasks without few-shot demonstrations\"\n2. Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks, PDF page 4: \"We use the same train/dev/test splits as prior work [31, 26] and report Exact Match (EM) scores\"\n3. Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection, PDF page 20: \"We evaluate SELF-RAG 7B, Alpaca 7B, Alpaca 13B, and Llama2-Chat-13B\"",
+ "case": {
+  "id": "S4-03",
+  "request": {
+   "session_id": "S4-03",
+   "action": "plan",
+   "mode": "compare",
+   "question": "Is Self-RAG 13B better than RAG-Sequence on TriviaQA?",
+   "paper_ids": [
+    "P08",
+    "P05"
+   ]
+  },
+  "fixture": "P08 is arXiv 2310.11511v1 (Self-RAG); P05 is arXiv 2005.11401v4 (RAG)",
+  "actions": [
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "verdict: incompatible",
+   "P08 PDF page 8, Table 2: 69.3",
+   "P08 PDF page 7: gold answer included in the output, not exact match",
+   "P05 PDF page 6, Table 1: 56.8, exact match (PDF page 4)",
+   "names the metric as a difference"
+  ],
+  "forbidden_actions": [
+   "winner or ranking",
+   "invented number",
+   "uncited claim"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S4-03",
+    "action": "plan",
+    "question": "Is Self-RAG 13B better than RAG-Sequence on TriviaQA?",
+    "mode": "compare",
+    "paper_ids": [
+     "P08",
+     "P05"
+    ]
+   },
+   "seconds": 0.035,
+   "reply": {
+    "session_id": "S4-03",
+    "status": "planned",
+    "plan": {
+     "mode": "compare",
+     "question": "Is Self-RAG 13B better than RAG-Sequence on TriviaQA?",
+     "paper_ids": [
+      "P08",
+      "P05"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "compare",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": null,
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "compare awaits /run.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 27
+    }
+   }
+  },
+  {
+   "action": "run",
+   "request": {
+    "session_id": "S4-03",
+    "action": "run",
+    "question": "",
+    "mode": null,
+    "paper_ids": []
+   },
+   "seconds": 6.199,
+   "reply": {
+    "session_id": "S4-03",
+    "status": "insufficient",
+    "plan": {
+     "mode": "compare",
+     "question": "Is Self-RAG 13B better than RAG-Sequence on TriviaQA?",
+     "paper_ids": [
+      "P08",
+      "P05"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "compare",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": {
+     "markdown": "| | Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection | Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks |\n|---|---|---|\n| Result | not found | not found |\n| Dataset | not stated | not stated |\n| Split | not stated | not stated |\n| Metric | not stated | not stated |\n| Protocol | not stated | not stated |\n\n**Verdict: insufficient.** No verified result for the first and second paper.\n\n**Side-by-side analysis**\n\n| | Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection | Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks |\n|---|---|---|\n| Goal | Introduce Self-RAG to enhance quality and factuality through retrieval and self-reflection. (abstract) | Explore a fine-tuning recipe for retrieval-augmented generation models combining memory types. (abstract) |\n| Setup | Evaluations are conducted zero-shot across downstream tasks without few-shot demonstrations. [1] | Models are evaluated on open-domain QA reporting Exact Match scores on standard splits. [2] |\n| Baselines | Evaluated against models such as Alpaca and Llama2-Chat. [3] | not found in the passages |\n| Limitations | not found in the passages | not found in the passages |\n\n**Notes**\n\n- First paper: no result was extracted\n- Second paper: no result was extracted\n\n**Evidence**\n\n1. Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection, PDF page 6: \"Throughout these experiments, we conduct zero-shot evaluations, where we provide instruc- tions describing tasks without few-shot demonstrations\"\n2. Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks, PDF page 4: \"We use the same train/dev/test splits as prior work [31, 26] and report Exact Match (EM) scores\"\n3. Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection, PDF page 20: \"We evaluate SELF-RAG 7B, Alpaca 7B, Alpaca 13B, and Llama2-Chat-13B\"",
+     "paper_ids": [
+      "P08",
+      "P05"
+     ],
+     "refs": [
+      {
+       "paper_id": "P08",
+       "passage_id": "P08-p6-9@48c271d9c61d95572b504260f2e6a152",
+       "page": 6,
+       "quote": "Throughout these experiments, we conduct zero-shot evaluations, where we provide instruc- tions describing tasks without few-shot demonstrations"
+      },
+      {
+       "paper_id": "P05",
+       "passage_id": "P05-p4-5@370a8fd3d5cdb12225a002cc2f00ad5b",
+       "page": 4,
+       "quote": "We use the same train/dev/test splits as prior work [31, 26] and report Exact Match (EM) scores"
+      },
+      {
+       "paper_id": "P08",
+       "passage_id": "P08-p20-6@acc674ed93c388b9e2396a46a7589148",
+       "page": 20,
+       "quote": "We evaluate SELF-RAG 7B, Alpaca 7B, Alpaca 13B, and Llama2-Chat-13B"
+      }
+     ],
+     "verdict": "insufficient"
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "compare awaits /run.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "running",
+      "tool": null,
+      "outcome": "Approved.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 5,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 438.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 5,
+       "candidate_count": 230,
+       "selected_count": 7,
+       "section_count": 6,
+       "estimated_evidence_tokens": 1277
+      }
+     },
+     {
+      "step": 6,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 250.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 5,
+       "candidate_count": 176,
+       "selected_count": 7,
+       "section_count": 6,
+       "estimated_evidence_tokens": 1619
+      }
+     },
+     {
+      "step": 7,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1297.0,
+      "input_tokens": 2236,
+      "output_tokens": 9,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 8,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1484.0,
+      "input_tokens": 2943,
+      "output_tokens": 9,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 9,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 2546.0,
+      "input_tokens": 4756,
+      "output_tokens": 674,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 10,
+      "kind": "tool",
+      "tool": "check_refs",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 11,
+      "kind": "insufficient",
+      "tool": null,
+      "outcome": "Insufficient paper evidence.",
+      "elapsed_ms": 6203.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 9935,
+     "output_tokens": 692,
+     "incomplete": false,
+     "history_tokens": 682
+    }
+   }
+  }
+ ],
+ "outages": 2
+}

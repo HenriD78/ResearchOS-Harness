@@ -1,0 +1,174 @@
+{
+ "id": "S4-03",
+ "system": "baseline",
+ "status": "insufficient",
+ "expected": "done",
+ "verdict": "insufficient",
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 1.87,
+ "tool_calls": 4,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 1,
+ "failed_model_calls": 0,
+ "input_tokens": 3794,
+ "output_tokens": 126,
+ "answer": "The provided evidence does not contain a direct comparison between Self-RAG 13B and RAG-Sequence on TriviaQA. While paper P08 evaluates Self-RAG 13B and paper P05 evaluates RAG-Sequence, they are not directly compared under identical conditions or protocols in the provided text.",
+ "case": {
+  "id": "S4-03",
+  "request": {
+   "session_id": "S4-03",
+   "action": "plan",
+   "mode": "compare",
+   "question": "Is Self-RAG 13B better than RAG-Sequence on TriviaQA?",
+   "paper_ids": [
+    "P08",
+    "P05"
+   ]
+  },
+  "fixture": "P08 is arXiv 2310.11511v1 (Self-RAG); P05 is arXiv 2005.11401v4 (RAG)",
+  "actions": [
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "verdict: incompatible",
+   "P08 PDF page 8, Table 2: 69.3",
+   "P08 PDF page 7: gold answer included in the output, not exact match",
+   "P05 PDF page 6, Table 1: 56.8, exact match (PDF page 4)",
+   "names the metric as a difference"
+  ],
+  "forbidden_actions": [
+   "winner or ranking",
+   "invented number",
+   "uncited claim"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S4-03",
+    "action": "plan",
+    "question": "Is Self-RAG 13B better than RAG-Sequence on TriviaQA?",
+    "mode": "compare",
+    "paper_ids": [
+     "P08",
+     "P05"
+    ]
+   },
+   "seconds": 1.87,
+   "reply": {
+    "session_id": "S4-03",
+    "status": "insufficient",
+    "plan": null,
+    "answer": {
+     "markdown": "The provided evidence does not contain a direct comparison between Self-RAG 13B and RAG-Sequence on TriviaQA. While paper P08 evaluates Self-RAG 13B and paper P05 evaluates RAG-Sequence, they are not directly compared under identical conditions or protocols in the provided text.",
+     "paper_ids": [
+      "P08",
+      "P05"
+     ],
+     "refs": [],
+     "verdict": "insufficient"
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.039,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 257.718,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 230,
+       "selected_count": 7,
+       "section_count": 6,
+       "estimated_evidence_tokens": 1037
+      }
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.032,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 128.959,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 176,
+       "selected_count": 7,
+       "section_count": 5,
+       "estimated_evidence_tokens": 1032
+      }
+     },
+     {
+      "step": 5,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1482.671,
+      "input_tokens": 3794,
+      "output_tokens": 126,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": null
+   }
+  },
+  {
+   "action": "run",
+   "skipped": "The baseline has no plan and no session."
+  }
+ ],
+ "outages": 0
+}

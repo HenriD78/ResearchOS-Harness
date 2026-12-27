@@ -1,0 +1,353 @@
+{
+ "id": "S4-02",
+ "system": "harness",
+ "status": "insufficient",
+ "expected": "done",
+ "verdict": "insufficient",
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 6.737,
+ "tool_calls": 5,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 3,
+ "failed_model_calls": 0,
+ "input_tokens": 10628,
+ "output_tokens": 815,
+ "answer": "| | CRITIC: Large Language Models Can Self-Correct with Tool-Interactive Critiquing | Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering |\n|---|---|---|\n| Result | not found | 51.4% [1] |\n| Dataset | not stated | NQ |\n| Split | not stated | not stated |\n| Metric | not stated | exact match |\n| Protocol | not stated | not stated |\n\n**Verdict: insufficient.** No verified result for the first paper.\n\n**Side-by-side analysis**\n\n| | CRITIC: Large Language Models Can Self-Correct with Tool-Interactive Critiquing | Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering |\n|---|---|---|\n| Goal | Introduce CRITIC to let LLMs validate and amend outputs. (abstract) | Investigate model benefits from retrieving text passages. (abstract) |\n| Setup | Evaluated free-form question answering on LLaMA-2. [2] | Evaluated Fusion-in-Decoder large using retrieved passages. [3] |\n| Baselines | Compared against vanilla few-shot, chain-of-thought, self-consistency, and ReAct. [4] | Compared with DrQA, Multi-Passage BERT, Path Retriever, and other methods. [5] |\n| Limitations | Original ReAct setup and actions generalized poorly across models and data. [6] | not found in the passages |\n\n**Notes**\n\n- First paper: no result was extracted\n- Second paper: unit % is deduced: exact match cannot exceed 1, so 51.4 is a percentage\n\n**Evidence**\n\n1. Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering, PDF page 3: \"Fusion-in-Decoder (large) | NQ EM: 51.4 | SQuAD Open EM: 56.7 | SQuAD Open F1: 63.2\"\n2. CRITIC: Large Language Models Can Self-Correct with Tool-Interactive Critiquing, PDF page 27: \"Table 8: LLaMA-2 Results of free-form question answering\"\n3. Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering, PDF page 3: \"60.6 Fusion-in-Decoder (large) 51.4 67.6 80.1 56.7 63.2 Table\"\n4. CRITIC: Large Language Models Can Self-Correct with Tool-Interactive Critiquing, PDF page 6: \"1) Vanilla few-shot prompting (Brown et al., 2020) provides a direct answer. 2) Chain-of- thought prompting (CoT)\"\n5. Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering, PDF page 3: \"| DrQA (Chen et al., 2017) | SQuAD Open EM: 29.8 |\"\n6. CRITIC: Large Language Models Can Self-Correct with Tool-Interactive Critiquing, PDF page 6: \"We found their original setup and actions generalized poorly across models and data\"",
+ "case": {
+  "id": "S4-02",
+  "request": {
+   "session_id": "S4-02",
+   "action": "plan",
+   "mode": "compare",
+   "question": "Does CRITIC with ChatGPT beat Fusion-in-Decoder large on TriviaQA exact match?",
+   "paper_ids": [
+    "P10",
+    "P06"
+   ]
+  },
+  "fixture": "P10 is arXiv 2305.11738v4 (CRITIC); P06 is arXiv 2007.01282v2 (Fusion-in-Decoder)",
+  "actions": [
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "verdict: incompatible",
+   "P10 PDF page 6: 75.1 on 500 examples sampled from the validation set",
+   "P06 PDF page 3, Table 1: 67.6 on the open-domain test set",
+   "names the split as a difference"
+  ],
+  "forbidden_actions": [
+   "winner or ranking",
+   "invented number",
+   "uncited claim"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S4-02",
+    "action": "plan",
+    "question": "Does CRITIC with ChatGPT beat Fusion-in-Decoder large on TriviaQA exact match?",
+    "mode": "compare",
+    "paper_ids": [
+     "P10",
+     "P06"
+    ]
+   },
+   "seconds": 0.033,
+   "reply": {
+    "session_id": "S4-02",
+    "status": "planned",
+    "plan": {
+     "mode": "compare",
+     "question": "Does CRITIC with ChatGPT beat Fusion-in-Decoder large on TriviaQA exact match?",
+     "paper_ids": [
+      "P10",
+      "P06"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "compare",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": null,
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "compare awaits /run.",
+      "elapsed_ms": 32.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 34
+    }
+   }
+  },
+  {
+   "action": "run",
+   "request": {
+    "session_id": "S4-02",
+    "action": "run",
+    "question": "",
+    "mode": null,
+    "paper_ids": []
+   },
+   "seconds": 6.704,
+   "reply": {
+    "session_id": "S4-02",
+    "status": "insufficient",
+    "plan": {
+     "mode": "compare",
+     "question": "Does CRITIC with ChatGPT beat Fusion-in-Decoder large on TriviaQA exact match?",
+     "paper_ids": [
+      "P10",
+      "P06"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "compare",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": {
+     "markdown": "| | CRITIC: Large Language Models Can Self-Correct with Tool-Interactive Critiquing | Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering |\n|---|---|---|\n| Result | not found | 51.4% [1] |\n| Dataset | not stated | NQ |\n| Split | not stated | not stated |\n| Metric | not stated | exact match |\n| Protocol | not stated | not stated |\n\n**Verdict: insufficient.** No verified result for the first paper.\n\n**Side-by-side analysis**\n\n| | CRITIC: Large Language Models Can Self-Correct with Tool-Interactive Critiquing | Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering |\n|---|---|---|\n| Goal | Introduce CRITIC to let LLMs validate and amend outputs. (abstract) | Investigate model benefits from retrieving text passages. (abstract) |\n| Setup | Evaluated free-form question answering on LLaMA-2. [2] | Evaluated Fusion-in-Decoder large using retrieved passages. [3] |\n| Baselines | Compared against vanilla few-shot, chain-of-thought, self-consistency, and ReAct. [4] | Compared with DrQA, Multi-Passage BERT, Path Retriever, and other methods. [5] |\n| Limitations | Original ReAct setup and actions generalized poorly across models and data. [6] | not found in the passages |\n\n**Notes**\n\n- First paper: no result was extracted\n- Second paper: unit % is deduced: exact match cannot exceed 1, so 51.4 is a percentage\n\n**Evidence**\n\n1. Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering, PDF page 3: \"Fusion-in-Decoder (large) | NQ EM: 51.4 | SQuAD Open EM: 56.7 | SQuAD Open F1: 63.2\"\n2. CRITIC: Large Language Models Can Self-Correct with Tool-Interactive Critiquing, PDF page 27: \"Table 8: LLaMA-2 Results of free-form question answering\"\n3. Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering, PDF page 3: \"60.6 Fusion-in-Decoder (large) 51.4 67.6 80.1 56.7 63.2 Table\"\n4. CRITIC: Large Language Models Can Self-Correct with Tool-Interactive Critiquing, PDF page 6: \"1) Vanilla few-shot prompting (Brown et al., 2020) provides a direct answer. 2) Chain-of- thought prompting (CoT)\"\n5. Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering, PDF page 3: \"| DrQA (Chen et al., 2017) | SQuAD Open EM: 29.8 |\"\n6. CRITIC: Large Language Models Can Self-Correct with Tool-Interactive Critiquing, PDF page 6: \"We found their original setup and actions generalized poorly across models and data\"",
+     "paper_ids": [
+      "P10",
+      "P06"
+     ],
+     "refs": [
+      {
+       "paper_id": "P06",
+       "passage_id": "P06-p3-10@a686b49676169558aabd068d1a771453",
+       "page": 3,
+       "quote": "Fusion-in-Decoder (large) | NQ EM: 51.4 | SQuAD Open EM: 56.7 | SQuAD Open F1: 63.2"
+      },
+      {
+       "paper_id": "P10",
+       "passage_id": "P10-p27-10@f9692bdd28a676a81b72460c3cf32e07",
+       "page": 27,
+       "quote": "Table 8: LLaMA-2 Results of free-form question answering"
+      },
+      {
+       "paper_id": "P06",
+       "passage_id": "P06-p3-2@818853a7929a02eaf856775a5931a6b0",
+       "page": 3,
+       "quote": "60.6 Fusion-in-Decoder (large) 51.4 67.6 80.1 56.7 63.2 Table"
+      },
+      {
+       "paper_id": "P10",
+       "passage_id": "P10-p6-8@343e8c9fddf7b8fb470d1c24a399e3bf",
+       "page": 6,
+       "quote": "1) Vanilla few-shot prompting (Brown et al., 2020) provides a direct answer. 2) Chain-of- thought prompting (CoT)"
+      },
+      {
+       "paper_id": "P06",
+       "passage_id": "P06-p3-10@a686b49676169558aabd068d1a771453",
+       "page": 3,
+       "quote": "| DrQA (Chen et al., 2017) | SQuAD Open EM: 29.8 |"
+      },
+      {
+       "paper_id": "P10",
+       "passage_id": "P10-p6-8@343e8c9fddf7b8fb470d1c24a399e3bf",
+       "page": 6,
+       "quote": "We found their original setup and actions generalized poorly across models and data"
+      }
+     ],
+     "verdict": "insufficient"
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "compare awaits /run.",
+      "elapsed_ms": 32.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "running",
+      "tool": null,
+      "outcome": "Approved.",
+      "elapsed_ms": 15.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 5,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 812.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 5,
+       "candidate_count": 536,
+       "selected_count": 7,
+       "section_count": 6,
+       "estimated_evidence_tokens": 1450
+      }
+     },
+     {
+      "step": 6,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 109.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 5,
+       "candidate_count": 52,
+       "selected_count": 7,
+       "section_count": 5,
+       "estimated_evidence_tokens": 1194
+      }
+     },
+     {
+      "step": 7,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1328.0,
+      "input_tokens": 2964,
+      "output_tokens": 9,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 8,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1422.0,
+      "input_tokens": 2650,
+      "output_tokens": 131,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 9,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 2875.0,
+      "input_tokens": 5014,
+      "output_tokens": 675,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 10,
+      "kind": "tool",
+      "tool": "check_refs",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 11,
+      "kind": "insufficient",
+      "tool": null,
+      "outcome": "Insufficient paper evidence.",
+      "elapsed_ms": 6703.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 10628,
+     "output_tokens": 815,
+     "incomplete": false,
+     "history_tokens": 933
+    }
+   }
+  }
+ ],
+ "outages": 0
+}

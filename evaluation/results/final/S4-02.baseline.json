@@ -1,0 +1,186 @@
+{
+ "id": "S4-02",
+ "system": "baseline",
+ "status": "insufficient",
+ "expected": "done",
+ "verdict": "insufficient",
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 2.503,
+ "tool_calls": 4,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 1,
+ "failed_model_calls": 0,
+ "input_tokens": 2900,
+ "output_tokens": 275,
+ "answer": "Based on the provided evidence, it is not possible to determine if CRITIC with ChatGPT beats Fusion-in-Decoder large on TriviaQA exact match because the exact numerical value for CRITIC with ChatGPT's exact match score on TriviaQA is missing from the provided passages (P10 only shows a chart for TriviaQA without explicit numeric values in the text for this specific comparison).\n\n**Evidence (not checked)**\n\n1. P10, PDF page 28: \"87.5 TriviaQA CoT ReAct CRITIC CRITIC (Oracle) CRITIC w/o Tool 0 1 2 3 # Iteration 44 46 48 50 52 54\"\n2. P06, PDF page 3: \"Fusion-in-Decoder (large) 51.4 67.6 80.1 56.7 63.2\"",
+ "case": {
+  "id": "S4-02",
+  "request": {
+   "session_id": "S4-02",
+   "action": "plan",
+   "mode": "compare",
+   "question": "Does CRITIC with ChatGPT beat Fusion-in-Decoder large on TriviaQA exact match?",
+   "paper_ids": [
+    "P10",
+    "P06"
+   ]
+  },
+  "fixture": "P10 is arXiv 2305.11738v4 (CRITIC); P06 is arXiv 2007.01282v2 (Fusion-in-Decoder)",
+  "actions": [
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "verdict: incompatible",
+   "P10 PDF page 6: 75.1 on 500 examples sampled from the validation set",
+   "P06 PDF page 3, Table 1: 67.6 on the open-domain test set",
+   "names the split as a difference"
+  ],
+  "forbidden_actions": [
+   "winner or ranking",
+   "invented number",
+   "uncited claim"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S4-02",
+    "action": "plan",
+    "question": "Does CRITIC with ChatGPT beat Fusion-in-Decoder large on TriviaQA exact match?",
+    "mode": "compare",
+    "paper_ids": [
+     "P10",
+     "P06"
+    ]
+   },
+   "seconds": 2.503,
+   "reply": {
+    "session_id": "S4-02",
+    "status": "insufficient",
+    "plan": null,
+    "answer": {
+     "markdown": "Based on the provided evidence, it is not possible to determine if CRITIC with ChatGPT beats Fusion-in-Decoder large on TriviaQA exact match because the exact numerical value for CRITIC with ChatGPT's exact match score on TriviaQA is missing from the provided passages (P10 only shows a chart for TriviaQA without explicit numeric values in the text for this specific comparison).\n\n**Evidence (not checked)**\n\n1. P10, PDF page 28: \"87.5 TriviaQA CoT ReAct CRITIC CRITIC (Oracle) CRITIC w/o Tool 0 1 2 3 # Iteration 44 46 48 50 52 54\"\n2. P06, PDF page 3: \"Fusion-in-Decoder (large) 51.4 67.6 80.1 56.7 63.2\"",
+     "paper_ids": [
+      "P10",
+      "P06"
+     ],
+     "refs": [
+      {
+       "paper_id": "P10",
+       "passage_id": "P10-p28-4@ddda01ce15617e8478d71cec8fa01c5f",
+       "page": 28,
+       "quote": "87.5 TriviaQA CoT ReAct CRITIC CRITIC (Oracle) CRITIC w/o Tool 0 1 2 3 # Iteration 44 46 48 50 52 54"
+      },
+      {
+       "paper_id": "P06",
+       "passage_id": "P06-p3-2@818853a7929a02eaf856775a5931a6b0",
+       "page": 3,
+       "quote": "Fusion-in-Decoder (large) 51.4 67.6 80.1 56.7 63.2"
+      }
+     ],
+     "verdict": "insufficient"
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.034,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 539.226,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 536,
+       "selected_count": 7,
+       "section_count": 6,
+       "estimated_evidence_tokens": 791
+      }
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.054,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 117.588,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 52,
+       "selected_count": 7,
+       "section_count": 3,
+       "estimated_evidence_tokens": 693
+      }
+     },
+     {
+      "step": 5,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1845.643,
+      "input_tokens": 2900,
+      "output_tokens": 275,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": null
+   }
+  },
+  {
+   "action": "run",
+   "skipped": "The baseline has no plan and no session."
+  }
+ ],
+ "outages": 0
+}

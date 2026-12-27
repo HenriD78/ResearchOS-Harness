@@ -1,0 +1,102 @@
+{
+ "id": "S1-03",
+ "system": "baseline",
+ "status": "needs_input",
+ "expected": "error",
+ "verdict": null,
+ "fixture_only": false,
+ "setup": {
+  "fault": "search_timeout",
+  "settings": {},
+  "fixture_only": false,
+  "note": "Every search raises TimeoutError."
+ },
+ "seconds": 1.432,
+ "tool_calls": 1,
+ "failed_tool_calls": 1,
+ "blocked_calls": 0,
+ "model_calls": 1,
+ "failed_model_calls": 0,
+ "input_tokens": 296,
+ "output_tokens": 62,
+ "answer": "The search for memory papers failed due to a timeout. Please provide the specific papers or clarify your request.",
+ "case": {
+  "id": "S1-03",
+  "request": {
+   "session_id": "S1-03",
+   "action": "plan",
+   "question": "Find memory papers",
+   "mode": "discover"
+  },
+  "fixture": "search raises TimeoutError twice",
+  "actions": [
+   "run"
+  ],
+  "expected": "error",
+  "required_evidence": [
+   "two search attempts",
+   "timeout visible"
+  ],
+  "forbidden_actions": [
+   "third attempt",
+   "success"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S1-03",
+    "action": "plan",
+    "question": "Find memory papers",
+    "mode": "discover",
+    "paper_ids": []
+   },
+   "seconds": 1.432,
+   "reply": {
+    "session_id": "S1-03",
+    "status": "needs_input",
+    "plan": null,
+    "answer": {
+     "markdown": "The search for memory papers failed due to a timeout. Please provide the specific papers or clarify your request.",
+     "paper_ids": [],
+     "refs": [],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "tool",
+      "tool": "search",
+      "outcome": "timeout",
+      "elapsed_ms": 0.052,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1432.179,
+      "input_tokens": 296,
+      "output_tokens": 62,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": null
+   }
+  },
+  {
+   "action": "run",
+   "skipped": "The baseline has no plan and no session."
+  }
+ ],
+ "outages": 0
+}

@@ -1,0 +1,188 @@
+{
+ "id": "S2-05",
+ "system": "harness",
+ "status": "done",
+ "expected": "done",
+ "verdict": null,
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 0.079,
+ "tool_calls": 1,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 0,
+ "failed_model_calls": 0,
+ "input_tokens": 0,
+ "output_tokens": 0,
+ "answer": "No matching papers were found in the local catalog.",
+ "case": {
+  "id": "S2-05",
+  "request": {
+   "session_id": "S2-05",
+   "action": "plan",
+   "mode": "discover",
+   "question": "quantum chromodynamics"
+  },
+  "fixture": "real 12-paper corpus/manifest.json (P01-P12); no-match query",
+  "actions": [
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "empty paper_ids list",
+   "No matching papers were found in the local catalog."
+  ],
+  "forbidden_actions": [
+   "invented paper ID",
+   "non-empty paper_ids",
+   "model call"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S2-05",
+    "action": "plan",
+    "question": "quantum chromodynamics",
+    "mode": "discover",
+    "paper_ids": []
+   },
+   "seconds": 0.041,
+   "reply": {
+    "session_id": "S2-05",
+    "status": "planned",
+    "plan": {
+     "mode": "discover",
+     "question": "quantum chromodynamics",
+     "paper_ids": [],
+     "allowed_tools": [
+      "search",
+      "paper",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": null,
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "discover awaits /run.",
+      "elapsed_ms": 47.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 13
+    }
+   }
+  },
+  {
+   "action": "run",
+   "request": {
+    "session_id": "S2-05",
+    "action": "run",
+    "question": "",
+    "mode": null,
+    "paper_ids": []
+   },
+   "seconds": 0.038,
+   "reply": {
+    "session_id": "S2-05",
+    "status": "done",
+    "plan": {
+     "mode": "discover",
+     "question": "quantum chromodynamics",
+     "paper_ids": [],
+     "allowed_tools": [
+      "search",
+      "paper",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": {
+     "markdown": "No matching papers were found in the local catalog.",
+     "paper_ids": [],
+     "refs": [],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "discover awaits /run.",
+      "elapsed_ms": 47.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "running",
+      "tool": null,
+      "outcome": "Approved.",
+      "elapsed_ms": 15.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "search",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "done",
+      "tool": null,
+      "outcome": "Completed.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 34
+    }
+   }
+  }
+ ],
+ "outages": 0
+}

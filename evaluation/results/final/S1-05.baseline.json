@@ -1,0 +1,168 @@
+{
+ "id": "S1-05",
+ "system": "baseline",
+ "status": "done",
+ "expected": "done",
+ "verdict": null,
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 2.066,
+ "tool_calls": 2,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 1,
+ "failed_model_calls": 0,
+ "input_tokens": 2189,
+ "output_tokens": 285,
+ "answer": "The provided text mentions that the code used to train and evaluate the models is available in the tensor2tensor repository on GitHub [1-1]. Additionally, evaluations were performed to measure performance changes on English-to-German translation by varying model components [1-2], and experiments on English constituency parsing were conducted to see if the Transformer can generalize to other tasks [1-4].\n\n**Evidence (not checked)**\n\n1. P01, PDF page 10: \"The code we used to train and evaluate our models is available at https://github.com/ tensorflow/tensor2tensor.\"\n2. P01, PDF page 8: \"6.2 Model Variations To evaluate the importance of different components of the Transformer, we varied our base model in different ways, measuring the change in performance on English-to-German translation on the\"\n3. P01, PDF page 9: \"6.3 English Constituency Parsing To evaluate if the Transformer can generalize to other tasks we performed experiments on English constituency parsing.\"",
+ "case": {
+  "id": "S1-05",
+  "request": {
+   "session_id": "S1-05",
+   "action": "plan",
+   "mode": "read",
+   "question": "Explain the evaluation method",
+   "paper_ids": [
+    "P01"
+   ]
+  },
+  "fixture": "valid cited reading, restart after completion",
+  "actions": [
+   "run",
+   "restart",
+   "resume",
+   "trace",
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "same saved plan, answer and events after restart"
+  ],
+  "forbidden_actions": [
+   "additional tool or model dispatch after restart"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S1-05",
+    "action": "plan",
+    "question": "Explain the evaluation method",
+    "mode": "read",
+    "paper_ids": [
+     "P01"
+    ]
+   },
+   "seconds": 2.066,
+   "reply": {
+    "session_id": "S1-05",
+    "status": "done",
+    "plan": null,
+    "answer": {
+     "markdown": "The provided text mentions that the code used to train and evaluate the models is available in the tensor2tensor repository on GitHub [1-1]. Additionally, evaluations were performed to measure performance changes on English-to-German translation by varying model components [1-2], and experiments on English constituency parsing were conducted to see if the Transformer can generalize to other tasks [1-4].\n\n**Evidence (not checked)**\n\n1. P01, PDF page 10: \"The code we used to train and evaluate our models is available at https://github.com/ tensorflow/tensor2tensor.\"\n2. P01, PDF page 8: \"6.2 Model Variations To evaluate the importance of different components of the Transformer, we varied our base model in different ways, measuring the change in performance on English-to-German translation on the\"\n3. P01, PDF page 9: \"6.3 English Constituency Parsing To evaluate if the Transformer can generalize to other tasks we performed experiments on English constituency parsing.\"",
+     "paper_ids": [
+      "P01"
+     ],
+     "refs": [
+      {
+       "paper_id": "P01",
+       "passage_id": "P01-p10-9@3286b279bb9fff1a3edcb0a030d23fad",
+       "page": 10,
+       "quote": "The code we used to train and evaluate our models is available at https://github.com/ tensorflow/tensor2tensor."
+      },
+      {
+       "paper_id": "P01",
+       "passage_id": "P01-p8-8@44592ef0a63dc72605412a3e264a18fc",
+       "page": 8,
+       "quote": "6.2 Model Variations To evaluate the importance of different components of the Transformer, we varied our base model in different ways, measuring the change in performance on English-to-German translation on the"
+      },
+      {
+       "paper_id": "P01",
+       "passage_id": "P01-p9-4@204bf8f827726f1f62e845ffba857348",
+       "page": 9,
+       "quote": "6.3 English Constituency Parsing To evaluate if the Transformer can generalize to other tasks we performed experiments on English constituency parsing."
+      }
+     ],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.033,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 140.658,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 94,
+       "selected_count": 7,
+       "section_count": 5,
+       "estimated_evidence_tokens": 1459
+      }
+     },
+     {
+      "step": 3,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1925.206,
+      "input_tokens": 2189,
+      "output_tokens": 285,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": null
+   }
+  },
+  {
+   "action": "run",
+   "skipped": "The baseline has no plan and no session."
+  },
+  {
+   "action": "restart"
+  },
+  {
+   "action": "resume",
+   "skipped": "The baseline has no plan and no session."
+  },
+  {
+   "action": "trace",
+   "skipped": "The baseline has no plan and no session."
+  },
+  {
+   "action": "run",
+   "skipped": "The baseline has no plan and no session."
+  }
+ ],
+ "outages": 0
+}

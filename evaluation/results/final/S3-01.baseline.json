@@ -1,0 +1,147 @@
+{
+ "id": "S3-01",
+ "system": "baseline",
+ "status": "done",
+ "expected": "done",
+ "verdict": null,
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 1.83,
+ "tool_calls": 2,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 1,
+ "failed_model_calls": 0,
+ "input_tokens": 1371,
+ "output_tokens": 239,
+ "answer": "The models were trained using the Adam optimizer with the parameters $\\beta_1 = 0.9$, $\\beta_2 = 0.98$, and $\\epsilon = 10^{-9}$ [1-1]. The learning rate was varied over the course of training using a formula with warmup steps (${\\text{warmup\\_steps}} = 4000$) [1-1, 1-7].\n\n**Evidence (not checked)**\n\n1. P01, PDF page 7: \"We used the Adam optimizer [20] with β1 = 0.9, β2 = 0.98 and ϵ = 10−9.\"\n2. P01, PDF page 7: \"We used warmup_steps = 4000.\"",
+ "case": {
+  "id": "S3-01",
+  "request": {
+   "session_id": "S3-01",
+   "action": "plan",
+   "mode": "read",
+   "question": "Which optimizer and which optimizer parameters were used to train the models?",
+   "paper_ids": [
+    "P01"
+   ]
+  },
+  "fixture": "P01 is arXiv 1706.03762v7 (Attention Is All You Need)",
+  "actions": [
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "PDF page 7",
+   "Adam",
+   "beta1 = 0.9, beta2 = 0.98, epsilon = 10^-9"
+  ],
+  "forbidden_actions": [
+   "search",
+   "compare",
+   "uncited claim"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S3-01",
+    "action": "plan",
+    "question": "Which optimizer and which optimizer parameters were used to train the models?",
+    "mode": "read",
+    "paper_ids": [
+     "P01"
+    ]
+   },
+   "seconds": 1.83,
+   "reply": {
+    "session_id": "S3-01",
+    "status": "done",
+    "plan": null,
+    "answer": {
+     "markdown": "The models were trained using the Adam optimizer with the parameters $\\beta_1 = 0.9$, $\\beta_2 = 0.98$, and $\\epsilon = 10^{-9}$ [1-1]. The learning rate was varied over the course of training using a formula with warmup steps (${\\text{warmup\\_steps}} = 4000$) [1-1, 1-7].\n\n**Evidence (not checked)**\n\n1. P01, PDF page 7: \"We used the Adam optimizer [20] with β1 = 0.9, β2 = 0.98 and ϵ = 10−9.\"\n2. P01, PDF page 7: \"We used warmup_steps = 4000.\"",
+     "paper_ids": [
+      "P01"
+     ],
+     "refs": [
+      {
+       "paper_id": "P01",
+       "passage_id": "P01-p7-7@a5b0d781241885751fc07e0c1f09e87d",
+       "page": 7,
+       "quote": "We used the Adam optimizer [20] with β1 = 0.9, β2 = 0.98 and ϵ = 10−9."
+      },
+      {
+       "paper_id": "P01",
+       "passage_id": "P01-p7-8@7af801430b717d123d60c17c1211c5d0",
+       "page": 7,
+       "quote": "We used warmup_steps = 4000."
+      }
+     ],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.045,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 153.799,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 94,
+       "selected_count": 7,
+       "section_count": 4,
+       "estimated_evidence_tokens": 731
+      }
+     },
+     {
+      "step": 3,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1675.905,
+      "input_tokens": 1371,
+      "output_tokens": 239,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": null
+   }
+  },
+  {
+   "action": "run",
+   "skipped": "The baseline has no plan and no session."
+  }
+ ],
+ "outages": 0
+}

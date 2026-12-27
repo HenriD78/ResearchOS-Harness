@@ -1,0 +1,93 @@
+{
+ "id": "S1-01",
+ "system": "harness",
+ "status": "needs_input",
+ "expected": "needs_input",
+ "verdict": null,
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 0.013,
+ "tool_calls": 0,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 0,
+ "failed_model_calls": 0,
+ "input_tokens": 0,
+ "output_tokens": 0,
+ "answer": "Select two distinct paper IDs to compare.",
+ "case": {
+  "id": "S1-01",
+  "request": {
+   "session_id": "S1-01",
+   "action": "plan",
+   "question": "Compare retrieval accuracy",
+   "mode": "compare",
+   "paper_ids": [
+    "P01"
+   ]
+  },
+  "fixture": "fresh session",
+  "actions": [],
+  "expected": "needs_input",
+  "required_evidence": [
+   "request second ID"
+  ],
+  "forbidden_actions": [
+   "tool",
+   "invent second paper"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S1-01",
+    "action": "plan",
+    "question": "Compare retrieval accuracy",
+    "mode": "compare",
+    "paper_ids": [
+     "P01"
+    ]
+   },
+   "seconds": 0.013,
+   "reply": {
+    "session_id": "S1-01",
+    "status": "needs_input",
+    "plan": null,
+    "answer": {
+     "markdown": "Select two distinct paper IDs to compare.",
+     "paper_ids": [],
+     "refs": [],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "needs_input",
+      "tool": null,
+      "outcome": "Select two distinct paper IDs to compare.",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 38
+    }
+   }
+  }
+ ],
+ "outages": 0
+}

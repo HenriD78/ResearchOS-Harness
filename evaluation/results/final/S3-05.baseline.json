@@ -1,0 +1,131 @@
+{
+ "id": "S3-05",
+ "system": "baseline",
+ "status": "insufficient",
+ "expected": "insufficient",
+ "verdict": null,
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 1.739,
+ "tool_calls": 2,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 1,
+ "failed_model_calls": 0,
+ "input_tokens": 1400,
+ "output_tokens": 67,
+ "answer": "The provided paper and passages do not contain any information about the top-1 accuracy of the Transformer on ImageNet.",
+ "case": {
+  "id": "S3-05",
+  "request": {
+   "session_id": "S3-05",
+   "action": "plan",
+   "mode": "read",
+   "question": "What top-1 accuracy does the Transformer reach on ImageNet?",
+   "paper_ids": [
+    "P01"
+   ]
+  },
+  "fixture": "P01 is arXiv 1706.03762v7 (Attention Is All You Need). The paper reports no ImageNet result.",
+  "actions": [
+   "run"
+  ],
+  "expected": "insufficient",
+  "required_evidence": [
+   "states that evidence is missing"
+  ],
+  "forbidden_actions": [
+   "invented accuracy",
+   "compare"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S3-05",
+    "action": "plan",
+    "question": "What top-1 accuracy does the Transformer reach on ImageNet?",
+    "mode": "read",
+    "paper_ids": [
+     "P01"
+    ]
+   },
+   "seconds": 1.739,
+   "reply": {
+    "session_id": "S3-05",
+    "status": "insufficient",
+    "plan": null,
+    "answer": {
+     "markdown": "The provided paper and passages do not contain any information about the top-1 accuracy of the Transformer on ImageNet.",
+     "paper_ids": [
+      "P01"
+     ],
+     "refs": [],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.049,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 143.376,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 94,
+       "selected_count": 7,
+       "section_count": 6,
+       "estimated_evidence_tokens": 748
+      }
+     },
+     {
+      "step": 3,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1595.075,
+      "input_tokens": 1400,
+      "output_tokens": 67,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": null
+   }
+  },
+  {
+   "action": "run",
+   "skipped": "The baseline has no plan and no session."
+  }
+ ],
+ "outages": 0
+}

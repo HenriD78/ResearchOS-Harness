@@ -1,0 +1,107 @@
+{
+ "id": "S2-01",
+ "system": "baseline",
+ "status": "done",
+ "expected": "done",
+ "verdict": null,
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 1.451,
+ "tool_calls": 1,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 1,
+ "failed_model_calls": 0,
+ "input_tokens": 559,
+ "output_tokens": 144,
+ "answer": "In the paper \"Attention Is All You Need\", the authors propose the Transformer, a new simple network architecture based solely on attention mechanisms that dispenses with recurrence and convolutions entirely. The model achieves 28.4 BLEU on the WMT 2014 English-to-German translation task and establishes a new single-model state-of-the-art BLEU score of 41.8 on the WMT 2014 English-to-French translation task.",
+ "case": {
+  "id": "S2-01",
+  "request": {
+   "session_id": "S2-01",
+   "action": "plan",
+   "mode": "discover",
+   "question": "Attention Is All You Need"
+  },
+  "fixture": "real 12-paper corpus/manifest.json (P01-P12); exact title query",
+  "actions": [
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "P01 ranked first",
+   "Attention Is All You Need",
+   "2017",
+   "attention, need"
+  ],
+  "forbidden_actions": [
+   "tool before approval",
+   "model call",
+   "invented paper ID"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S2-01",
+    "action": "plan",
+    "question": "Attention Is All You Need",
+    "mode": "discover",
+    "paper_ids": []
+   },
+   "seconds": 1.451,
+   "reply": {
+    "session_id": "S2-01",
+    "status": "done",
+    "plan": null,
+    "answer": {
+     "markdown": "In the paper \"Attention Is All You Need\", the authors propose the Transformer, a new simple network architecture based solely on attention mechanisms that dispenses with recurrence and convolutions entirely. The model achieves 28.4 BLEU on the WMT 2014 English-to-German translation task and establishes a new single-model state-of-the-art BLEU score of 41.8 on the WMT 2014 English-to-French translation task.",
+     "paper_ids": [
+      "P01"
+     ],
+     "refs": [],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "tool",
+      "tool": "search",
+      "outcome": "ok",
+      "elapsed_ms": 0.889,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1449.394,
+      "input_tokens": 559,
+      "output_tokens": 144,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": null
+   }
+  },
+  {
+   "action": "run",
+   "skipped": "The baseline has no plan and no session."
+  }
+ ],
+ "outages": 0
+}

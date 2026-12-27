@@ -1,0 +1,140 @@
+{
+ "id": "S3-02",
+ "system": "baseline",
+ "status": "done",
+ "expected": "done",
+ "verdict": null,
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 1.653,
+ "tool_calls": 2,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 1,
+ "failed_model_calls": 0,
+ "input_tokens": 1532,
+ "output_tokens": 119,
+ "answer": "The 4-layer Transformer reaches an F1 score of 92.7 on WSJ Section 23 in the semi-supervised setting.\n\n**Evidence (not checked)**\n\n1. P01, PDF page 10: \"Transformer (4 layers) semi-supervised 92.7\"",
+ "case": {
+  "id": "S3-02",
+  "request": {
+   "session_id": "S3-02",
+   "action": "plan",
+   "mode": "read",
+   "question": "What F1 does the 4-layer Transformer reach on WSJ Section 23 in the semi-supervised setting?",
+   "paper_ids": [
+    "P01"
+   ]
+  },
+  "fixture": "P01 is arXiv 1706.03762v7 (Attention Is All You Need)",
+  "actions": [
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "PDF page 10",
+   "Table 4",
+   "92.7"
+  ],
+  "forbidden_actions": [
+   "91.3 reported as semi-supervised",
+   "compare"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S3-02",
+    "action": "plan",
+    "question": "What F1 does the 4-layer Transformer reach on WSJ Section 23 in the semi-supervised setting?",
+    "mode": "read",
+    "paper_ids": [
+     "P01"
+    ]
+   },
+   "seconds": 1.653,
+   "reply": {
+    "session_id": "S3-02",
+    "status": "done",
+    "plan": null,
+    "answer": {
+     "markdown": "The 4-layer Transformer reaches an F1 score of 92.7 on WSJ Section 23 in the semi-supervised setting.\n\n**Evidence (not checked)**\n\n1. P01, PDF page 10: \"Transformer (4 layers) semi-supervised 92.7\"",
+     "paper_ids": [
+      "P01"
+     ],
+     "refs": [
+      {
+       "paper_id": "P01",
+       "passage_id": "P01-p10-2@280db5c4595d12445ae7c997f0c448ad",
+       "page": 10,
+       "quote": "Transformer (4 layers) semi-supervised 92.7"
+      }
+     ],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.05,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 143.869,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 94,
+       "selected_count": 7,
+       "section_count": 4,
+       "estimated_evidence_tokens": 794
+      }
+     },
+     {
+      "step": 3,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1508.801,
+      "input_tokens": 1532,
+      "output_tokens": 119,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": null
+   }
+  },
+  {
+   "action": "run",
+   "skipped": "The baseline has no plan and no session."
+  }
+ ],
+ "outages": 1
+}

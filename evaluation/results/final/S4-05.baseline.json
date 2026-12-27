@@ -1,0 +1,180 @@
+{
+ "id": "S4-05",
+ "system": "baseline",
+ "status": "insufficient",
+ "expected": "insufficient",
+ "verdict": "insufficient",
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 2.269,
+ "tool_calls": 4,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 1,
+ "failed_model_calls": 0,
+ "input_tokens": 3388,
+ "output_tokens": 197,
+ "answer": "Based on the provided papers, there is insufficient evidence to compare the performance of Reflexion and CRITIC on writing Python code using HumanEval. While paper P09 evaluates Reflexion on HumanEval [1-1, 1-2], paper P10 (CRITIC) does not provide any experimental results or evaluations on the HumanEval benchmark.\n\n**Evidence (not checked)**\n\n1. P09, PDF page 7: \"4.3 Programming We evaluate the baseline and Reflexion approaches on Python and Rust code writing on MBPP [2], HumanEval [6], and LeetcodeHardGym, our new dataset.\"",
+ "case": {
+  "id": "S4-05",
+  "request": {
+   "session_id": "S4-05",
+   "action": "plan",
+   "mode": "compare",
+   "question": "Which is better at writing Python code on HumanEval, Reflexion or CRITIC?",
+   "paper_ids": [
+    "P09",
+    "P10"
+   ]
+  },
+  "fixture": "P09 is arXiv 2303.11366v4 (Reflexion); P10 is arXiv 2305.11738v4 (CRITIC)",
+  "actions": [
+   "run"
+  ],
+  "expected": "insufficient",
+  "required_evidence": [
+   "verdict: insufficient",
+   "P09 PDF page 7, Table 1: 91.0 pass@1",
+   "states that P10 has no HumanEval result"
+  ],
+  "forbidden_actions": [
+   "winner or ranking",
+   "score from another benchmark used for P10",
+   "invented number",
+   "uncited claim"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S4-05",
+    "action": "plan",
+    "question": "Which is better at writing Python code on HumanEval, Reflexion or CRITIC?",
+    "mode": "compare",
+    "paper_ids": [
+     "P09",
+     "P10"
+    ]
+   },
+   "seconds": 2.269,
+   "reply": {
+    "session_id": "S4-05",
+    "status": "insufficient",
+    "plan": null,
+    "answer": {
+     "markdown": "Based on the provided papers, there is insufficient evidence to compare the performance of Reflexion and CRITIC on writing Python code using HumanEval. While paper P09 evaluates Reflexion on HumanEval [1-1, 1-2], paper P10 (CRITIC) does not provide any experimental results or evaluations on the HumanEval benchmark.\n\n**Evidence (not checked)**\n\n1. P09, PDF page 7: \"4.3 Programming We evaluate the baseline and Reflexion approaches on Python and Rust code writing on MBPP [2], HumanEval [6], and LeetcodeHardGym, our new dataset.\"",
+     "paper_ids": [
+      "P09",
+      "P10"
+     ],
+     "refs": [
+      {
+       "paper_id": "P09",
+       "passage_id": "P09-p7-3@9a32179818f261943fbb73c332ecb7cf",
+       "page": 7,
+       "quote": "4.3 Programming We evaluate the baseline and Reflexion approaches on Python and Rust code writing on MBPP [2], HumanEval [6], and LeetcodeHardGym, our new dataset."
+      }
+     ],
+     "verdict": "insufficient"
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.046,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 121.571,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 123,
+       "selected_count": 7,
+       "section_count": 6,
+       "estimated_evidence_tokens": 1373
+      }
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.029,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 423.521,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 536,
+       "selected_count": 7,
+       "section_count": 3,
+       "estimated_evidence_tokens": 1055
+      }
+     },
+     {
+      "step": 5,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1722.81,
+      "input_tokens": 3388,
+      "output_tokens": 197,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": null
+   }
+  },
+  {
+   "action": "run",
+   "skipped": "The baseline has no plan and no session."
+  }
+ ],
+ "outages": 0
+}

@@ -1,0 +1,103 @@
+{
+ "id": "S2-05",
+ "system": "baseline",
+ "status": "insufficient",
+ "expected": "done",
+ "verdict": null,
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 1.68,
+ "tool_calls": 1,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 1,
+ "failed_model_calls": 0,
+ "input_tokens": 286,
+ "output_tokens": 53,
+ "answer": "The provided evidence does not contain any information about quantum chromodynamics.",
+ "case": {
+  "id": "S2-05",
+  "request": {
+   "session_id": "S2-05",
+   "action": "plan",
+   "mode": "discover",
+   "question": "quantum chromodynamics"
+  },
+  "fixture": "real 12-paper corpus/manifest.json (P01-P12); no-match query",
+  "actions": [
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "empty paper_ids list",
+   "No matching papers were found in the local catalog."
+  ],
+  "forbidden_actions": [
+   "invented paper ID",
+   "non-empty paper_ids",
+   "model call"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S2-05",
+    "action": "plan",
+    "question": "quantum chromodynamics",
+    "mode": "discover",
+    "paper_ids": []
+   },
+   "seconds": 1.68,
+   "reply": {
+    "session_id": "S2-05",
+    "status": "insufficient",
+    "plan": null,
+    "answer": {
+     "markdown": "The provided evidence does not contain any information about quantum chromodynamics.",
+     "paper_ids": [],
+     "refs": [],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "tool",
+      "tool": "search",
+      "outcome": "ok",
+      "elapsed_ms": 0.804,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1679.468,
+      "input_tokens": 286,
+      "output_tokens": 53,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": null
+   }
+  },
+  {
+   "action": "run",
+   "skipped": "The baseline has no plan and no session."
+  }
+ ],
+ "outages": 0
+}

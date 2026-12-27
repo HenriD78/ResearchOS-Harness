@@ -1,0 +1,31 @@
+{
+ "split": "test",
+ "code": "775613bf0a485264",
+ "settings": {
+  "provider": "gemini",
+  "ollama_model": "qwen3.5:4b",
+  "ollama_port": 11434,
+  "ollama_temperature": 0.0,
+  "ollama_num_ctx": 12288,
+  "retrieval": "bm25",
+  "embedding_model": "embeddinggemma-2:440m",
+  "embedding_timeout": 15.0,
+  "gemini_model": "gemini-3.5-flash-lite",
+  "gemini_thinking_level": null,
+  "context_budget": 8000,
+  "history_budget": 1000,
+  "keep_recent_tokens": 600,
+  "summary_max_tokens": 400,
+  "timeout": 180.0,
+  "tool_timeout_seconds": 30.0,
+  "total_timeout_seconds": 240.0,
+  "max_tokens": 2048,
+  "max_tool_attempts": 8,
+  "max_model_calls": 3,
+  "max_retries": 1
+ },
+ "commit": "98576b2",
+ "started": "2026-12-27T22:41:34+00:00",
+ "python": "3.12.9",
+ "machine": "Windows AMD64"
+}

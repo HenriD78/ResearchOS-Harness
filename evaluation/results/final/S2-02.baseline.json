@@ -1,0 +1,107 @@
+{
+ "id": "S2-02",
+ "system": "baseline",
+ "status": "done",
+ "expected": "done",
+ "verdict": null,
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 2.211,
+ "tool_calls": 1,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 1,
+ "failed_model_calls": 0,
+ "input_tokens": 1738,
+ "output_tokens": 260,
+ "answer": "Chain-of-thought reasoning refers to generating a series of intermediate reasoning steps that significantly improve the ability of large language models to perform complex tasks such as arithmetic, commonsense, and symbolic reasoning [P11]. It can also be combined with actions in an interleaved manner to help models induce, track, and update action plans, as seen in approaches like ReAct [P02].\n\n**Evidence (not checked)**\n\n1. unknown source 'P11': \"We explore how generating a chain of thought -- a series of intermediate reasoning steps -- significantly improves the ability of large language models to perform complex reasoning.\"\n2. unknown source 'P02': \"We explore the use of LLMs to generate both reasoning traces and task-specific actions in an interleaved manner, allowing for greater synergy between the two: reasoning traces help the model induce, track, and update action plans as well as handle exceptions\"",
+ "case": {
+  "id": "S2-02",
+  "request": {
+   "session_id": "S2-02",
+   "action": "plan",
+   "mode": "discover",
+   "question": "chain of thought reasoning"
+  },
+  "fixture": "real 12-paper corpus/manifest.json (P01-P12); topic query",
+  "actions": [
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "deterministic ranking P11, P02, P04, P03, P08",
+   "P11 ranked first",
+   "chain, reasoning, thought"
+  ],
+  "forbidden_actions": [
+   "tool before approval",
+   "model call",
+   "invented paper ID"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S2-02",
+    "action": "plan",
+    "question": "chain of thought reasoning",
+    "mode": "discover",
+    "paper_ids": []
+   },
+   "seconds": 2.211,
+   "reply": {
+    "session_id": "S2-02",
+    "status": "done",
+    "plan": null,
+    "answer": {
+     "markdown": "Chain-of-thought reasoning refers to generating a series of intermediate reasoning steps that significantly improve the ability of large language models to perform complex tasks such as arithmetic, commonsense, and symbolic reasoning [P11]. It can also be combined with actions in an interleaved manner to help models induce, track, and update action plans, as seen in approaches like ReAct [P02].\n\n**Evidence (not checked)**\n\n1. unknown source 'P11': \"We explore how generating a chain of thought -- a series of intermediate reasoning steps -- significantly improves the ability of large language models to perform complex reasoning.\"\n2. unknown source 'P02': \"We explore the use of LLMs to generate both reasoning traces and task-specific actions in an interleaved manner, allowing for greater synergy between the two: reasoning traces help the model induce, track, and update action plans as well as handle exceptions\"",
+     "paper_ids": [
+      "P11",
+      "P02"
+     ],
+     "refs": [],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "tool",
+      "tool": "search",
+      "outcome": "ok",
+      "elapsed_ms": 1.543,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 2209.198,
+      "input_tokens": 1738,
+      "output_tokens": 260,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": null
+   }
+  },
+  {
+   "action": "run",
+   "skipped": "The baseline has no plan and no session."
+  }
+ ],
+ "outages": 0
+}

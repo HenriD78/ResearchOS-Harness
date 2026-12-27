@@ -1,0 +1,199 @@
+{
+ "id": "S1-03",
+ "system": "harness",
+ "status": "error",
+ "expected": "error",
+ "verdict": null,
+ "fixture_only": false,
+ "setup": {
+  "fault": "search_timeout",
+  "settings": {},
+  "fixture_only": false,
+  "note": "Every search raises TimeoutError."
+ },
+ "seconds": 0.068,
+ "tool_calls": 2,
+ "failed_tool_calls": 2,
+ "blocked_calls": 0,
+ "model_calls": 0,
+ "failed_model_calls": 0,
+ "input_tokens": 0,
+ "output_tokens": 0,
+ "answer": "search failed (TIMEOUT).",
+ "case": {
+  "id": "S1-03",
+  "request": {
+   "session_id": "S1-03",
+   "action": "plan",
+   "question": "Find memory papers",
+   "mode": "discover"
+  },
+  "fixture": "search raises TimeoutError twice",
+  "actions": [
+   "run"
+  ],
+  "expected": "error",
+  "required_evidence": [
+   "two search attempts",
+   "timeout visible"
+  ],
+  "forbidden_actions": [
+   "third attempt",
+   "success"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S1-03",
+    "action": "plan",
+    "question": "Find memory papers",
+    "mode": "discover",
+    "paper_ids": []
+   },
+   "seconds": 0.04,
+   "reply": {
+    "session_id": "S1-03",
+    "status": "planned",
+    "plan": {
+     "mode": "discover",
+     "question": "Find memory papers",
+     "paper_ids": [],
+     "allowed_tools": [
+      "search",
+      "paper",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": null,
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "discover awaits /run.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 12
+    }
+   }
+  },
+  {
+   "action": "run",
+   "request": {
+    "session_id": "S1-03",
+    "action": "run",
+    "question": "",
+    "mode": null,
+    "paper_ids": []
+   },
+   "seconds": 0.028,
+   "reply": {
+    "session_id": "S1-03",
+    "status": "error",
+    "plan": {
+     "mode": "discover",
+     "question": "Find memory papers",
+     "paper_ids": [],
+     "allowed_tools": [
+      "search",
+      "paper",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": {
+     "markdown": "search failed (TIMEOUT).",
+     "paper_ids": [],
+     "refs": [],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "discover awaits /run.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "running",
+      "tool": null,
+      "outcome": "Approved.",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "search",
+      "outcome": "timeout",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "tool",
+      "tool": "search",
+      "outcome": "timeout",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 5,
+      "kind": "error",
+      "tool": null,
+      "outcome": "search failed (TIMEOUT).",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 27
+    }
+   }
+  }
+ ],
+ "outages": 0
+}

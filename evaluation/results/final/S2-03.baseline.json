@@ -1,0 +1,105 @@
+{
+ "id": "S2-03",
+ "system": "baseline",
+ "status": "done",
+ "expected": "done",
+ "verdict": null,
+ "fixture_only": false,
+ "setup": {
+  "fault": "duplicate_paper",
+  "settings": {},
+  "fixture_only": false,
+  "note": "P01 appears twice in the catalog, the second time with another title."
+ },
+ "seconds": 1.685,
+ "tool_calls": 1,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 1,
+ "failed_model_calls": 0,
+ "input_tokens": 559,
+ "output_tokens": 358,
+ "answer": "The paper \"Attention Is All You Need\" (P01) introduces the Transformer, a new simple network architecture based solely on attention mechanisms that dispenses with recurrence and convolutions entirely. On the WMT 2014 English-to-German translation task, the model achieves 28.4 BLEU. On the WMT 2014 English-to-French translation task, it establishes a single-model state-of-the-art BLEU score of 41.8.\n\n**Evidence (not checked)**\n\n1. unknown source 'P01-0': \"We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.\"\n2. unknown source 'P01-0': \"Our model achieves 28.4 BLEU on the WMT 2014 English-to-German translation task, improving over the existing best results, including ensembles by over 2 BLEU.\"\n3. unknown source 'P01-0': \"On the WMT 2014 English-to-French translation task, our model establishes a new single-model state-of-the-art BLEU score of 41.8 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature.\"",
+ "case": {
+  "id": "S2-03",
+  "request": {
+   "session_id": "S2-03",
+   "action": "plan",
+   "mode": "discover",
+   "question": "Attention Is All You Need"
+  },
+  "fixture": "real 12-paper corpus/manifest.json with a duplicated P01 entry appended",
+  "actions": [
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "P01 returned once",
+   "first manifest entry preserved",
+   "no duplicate IDs"
+  ],
+  "forbidden_actions": [
+   "duplicate P01 in paper_ids",
+   "model call"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S2-03",
+    "action": "plan",
+    "question": "Attention Is All You Need",
+    "mode": "discover",
+    "paper_ids": []
+   },
+   "seconds": 1.685,
+   "reply": {
+    "session_id": "S2-03",
+    "status": "done",
+    "plan": null,
+    "answer": {
+     "markdown": "The paper \"Attention Is All You Need\" (P01) introduces the Transformer, a new simple network architecture based solely on attention mechanisms that dispenses with recurrence and convolutions entirely. On the WMT 2014 English-to-German translation task, the model achieves 28.4 BLEU. On the WMT 2014 English-to-French translation task, it establishes a single-model state-of-the-art BLEU score of 41.8.\n\n**Evidence (not checked)**\n\n1. unknown source 'P01-0': \"We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.\"\n2. unknown source 'P01-0': \"Our model achieves 28.4 BLEU on the WMT 2014 English-to-German translation task, improving over the existing best results, including ensembles by over 2 BLEU.\"\n3. unknown source 'P01-0': \"On the WMT 2014 English-to-French translation task, our model establishes a new single-model state-of-the-art BLEU score of 41.8 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature.\"",
+     "paper_ids": [
+      "P01"
+     ],
+     "refs": [],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "tool",
+      "tool": "search",
+      "outcome": "ok",
+      "elapsed_ms": 0.781,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1684.016,
+      "input_tokens": 559,
+      "output_tokens": 358,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": null
+   }
+  },
+  {
+   "action": "run",
+   "skipped": "The baseline has no plan and no session."
+  }
+ ],
+ "outages": 0
+}

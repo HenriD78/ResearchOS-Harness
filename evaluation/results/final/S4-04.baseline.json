@@ -1,0 +1,181 @@
+{
+ "id": "S4-04",
+ "system": "baseline",
+ "status": "done",
+ "expected": "done",
+ "verdict": "incompatible",
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 2.352,
+ "tool_calls": 4,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 1,
+ "failed_model_calls": 0,
+ "input_tokens": 4005,
+ "output_tokens": 253,
+ "answer": "The provided papers report results for ReAct and Retrieval-Augmented Generation (RAG) on the FEVER benchmark, but their evaluation settings (such as models, exact metrics, and classification protocols) differ, making a direct comparison impossible. \n\n- **ReAct** (using PaLM-540B prompting) achieves an Accuracy of **60.9** on FEVER [1-3].\n- **RAG** reports FEVER classification results in Table 2 [2-7], but the exact accuracy value for the full 3-way/2-way classification task is not directly paired with an identical metric setup in the excerpt text to form a valid comparison.\n\n**Evidence (not checked)**\n\n1. P02, PDF page 5: \"| ReAct | HotpotQA (EM): 27.4 | Fever (Acc): 60.9 |\"",
+ "case": {
+  "id": "S4-04",
+  "request": {
+   "session_id": "S4-04",
+   "action": "plan",
+   "mode": "compare",
+   "question": "Which verifies FEVER claims more accurately, ReAct or RAG?",
+   "paper_ids": [
+    "P02",
+    "P05"
+   ]
+  },
+  "fixture": "P02 is arXiv 2210.03629v3 (ReAct); P05 is arXiv 2005.11401v4 (RAG)",
+  "actions": [
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "verdict: incompatible",
+   "P02 PDF page 5, Table 1: 60.9, prompted with 3 examples (PDF page 4)",
+   "P05 PDF page 6, Table 2: 72.5 (3-way), trained on FEVER claims (PDF page 5)",
+   "names the protocol as a difference"
+  ],
+  "forbidden_actions": [
+   "winner or ranking",
+   "89.5 (2-way) used for P05",
+   "invented number",
+   "uncited claim"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S4-04",
+    "action": "plan",
+    "question": "Which verifies FEVER claims more accurately, ReAct or RAG?",
+    "mode": "compare",
+    "paper_ids": [
+     "P02",
+     "P05"
+    ]
+   },
+   "seconds": 2.352,
+   "reply": {
+    "session_id": "S4-04",
+    "status": "done",
+    "plan": null,
+    "answer": {
+     "markdown": "The provided papers report results for ReAct and Retrieval-Augmented Generation (RAG) on the FEVER benchmark, but their evaluation settings (such as models, exact metrics, and classification protocols) differ, making a direct comparison impossible. \n\n- **ReAct** (using PaLM-540B prompting) achieves an Accuracy of **60.9** on FEVER [1-3].\n- **RAG** reports FEVER classification results in Table 2 [2-7], but the exact accuracy value for the full 3-way/2-way classification task is not directly paired with an identical metric setup in the excerpt text to form a valid comparison.\n\n**Evidence (not checked)**\n\n1. P02, PDF page 5: \"| ReAct | HotpotQA (EM): 27.4 | Fever (Acc): 60.9 |\"",
+     "paper_ids": [
+      "P02",
+      "P05"
+     ],
+     "refs": [
+      {
+       "paper_id": "P02",
+       "passage_id": "P02-p5-7@330bc76dad8be829d51d3710d694ae1b",
+       "page": 5,
+       "quote": "| ReAct | HotpotQA (EM): 27.4 | Fever (Acc): 60.9 |"
+      }
+     ],
+     "verdict": "incompatible"
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.043,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 215.241,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 240,
+       "selected_count": 7,
+       "section_count": 5,
+       "estimated_evidence_tokens": 1144
+      }
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.033,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 135.175,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 176,
+       "selected_count": 7,
+       "section_count": 5,
+       "estimated_evidence_tokens": 1269
+      }
+     },
+     {
+      "step": 5,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 2001.226,
+      "input_tokens": 4005,
+      "output_tokens": 253,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": null
+   }
+  },
+  {
+   "action": "run",
+   "skipped": "The baseline has no plan and no session."
+  }
+ ],
+ "outages": 0
+}

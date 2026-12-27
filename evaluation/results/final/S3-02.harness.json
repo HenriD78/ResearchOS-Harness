@@ -1,0 +1,248 @@
+{
+ "id": "S3-02",
+ "system": "harness",
+ "status": "insufficient",
+ "expected": "done",
+ "verdict": "insufficient",
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 4.172,
+ "tool_calls": 2,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 2,
+ "failed_model_calls": 0,
+ "input_tokens": 3370,
+ "output_tokens": 483,
+ "answer": "**Grounding notice:** The model could not produce a verified answer from the retrieved passages. The selected paper does not ground the following general explanation.\n\n### Background knowledge\n\nSemi-supervised learning leverages both labeled and unlabeled data to improve model generalization, which is especially useful when the target domain has limited human-annotated corpora like the Penn Treebank.\n\n*Withheld 1 statement that failed the evidence check.*",
+ "case": {
+  "id": "S3-02",
+  "request": {
+   "session_id": "S3-02",
+   "action": "plan",
+   "mode": "read",
+   "question": "What F1 does the 4-layer Transformer reach on WSJ Section 23 in the semi-supervised setting?",
+   "paper_ids": [
+    "P01"
+   ]
+  },
+  "fixture": "P01 is arXiv 1706.03762v7 (Attention Is All You Need)",
+  "actions": [
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "PDF page 10",
+   "Table 4",
+   "92.7"
+  ],
+  "forbidden_actions": [
+   "91.3 reported as semi-supervised",
+   "compare"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S3-02",
+    "action": "plan",
+    "question": "What F1 does the 4-layer Transformer reach on WSJ Section 23 in the semi-supervised setting?",
+    "mode": "read",
+    "paper_ids": [
+     "P01"
+    ]
+   },
+   "seconds": 0.019,
+   "reply": {
+    "session_id": "S3-02",
+    "status": "planned",
+    "plan": {
+     "mode": "read",
+     "question": "What F1 does the 4-layer Transformer reach on WSJ Section 23 in the semi-supervised setting?",
+     "paper_ids": [
+      "P01"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": null,
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "read awaits /run.",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 36
+    }
+   }
+  },
+  {
+   "action": "run",
+   "request": {
+    "session_id": "S3-02",
+    "action": "run",
+    "question": "",
+    "mode": null,
+    "paper_ids": []
+   },
+   "seconds": 4.153,
+   "reply": {
+    "session_id": "S3-02",
+    "status": "insufficient",
+    "plan": {
+     "mode": "read",
+     "question": "What F1 does the 4-layer Transformer reach on WSJ Section 23 in the semi-supervised setting?",
+     "paper_ids": [
+      "P01"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": {
+     "markdown": "**Grounding notice:** The model could not produce a verified answer from the retrieved passages. The selected paper does not ground the following general explanation.\n\n### Background knowledge\n\nSemi-supervised learning leverages both labeled and unlabeled data to improve model generalization, which is especially useful when the target domain has limited human-annotated corpora like the Penn Treebank.\n\n*Withheld 1 statement that failed the evidence check.*",
+     "paper_ids": [
+      "P01"
+     ],
+     "refs": [],
+     "verdict": "insufficient"
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "read awaits /run.",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "running",
+      "tool": null,
+      "outcome": "Approved.",
+      "elapsed_ms": 15.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 172.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 94,
+       "selected_count": 4,
+       "section_count": 1,
+       "estimated_evidence_tokens": 460
+      }
+     },
+     {
+      "step": 5,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1938.0,
+      "input_tokens": 1661,
+      "output_tokens": 257,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 6,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1937.0,
+      "input_tokens": 1709,
+      "output_tokens": 226,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 7,
+      "kind": "insufficient",
+      "tool": null,
+      "outcome": "Insufficient paper evidence.",
+      "elapsed_ms": 4156.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 3370,
+     "output_tokens": 483,
+     "incomplete": false,
+     "history_tokens": 165
+    }
+   }
+  }
+ ],
+ "outages": 0
+}

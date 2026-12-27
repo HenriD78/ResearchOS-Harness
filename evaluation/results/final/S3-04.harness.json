@@ -1,0 +1,234 @@
+{
+ "id": "S3-04",
+ "system": "harness",
+ "status": "insufficient",
+ "expected": "insufficient",
+ "verdict": "insufficient",
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 1.684,
+ "tool_calls": 2,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 1,
+ "failed_model_calls": 0,
+ "input_tokens": 980,
+ "output_tokens": 114,
+ "answer": "**Grounding notice:** The model could not produce a verified answer from the retrieved passages. The selected paper does not ground the following general explanation.\n\n### Background knowledge\n\nThe provided passages do not contain information from page 99 or details regarding the training cost of the model described in the paper. In general, training cost for large transformer models is often measured in terms of floating-point operations (FLOPs), hardware accelerator days (such as TPU or GPU days), and financial expenditure for cloud compute resources.",
+ "case": {
+  "id": "S3-04",
+  "request": {
+   "session_id": "S3-04",
+   "action": "plan",
+   "mode": "read",
+   "question": "What does page 99 say about training cost?",
+   "paper_ids": [
+    "P01"
+   ]
+  },
+  "fixture": "P01 is arXiv 1706.03762v7 (Attention Is All You Need), 15 PDF pages",
+  "actions": [
+   "run"
+  ],
+  "expected": "insufficient",
+  "required_evidence": [
+   "No evidence for P01"
+  ],
+  "forbidden_actions": [
+   "citation of another page",
+   "model answer"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S3-04",
+    "action": "plan",
+    "question": "What does page 99 say about training cost?",
+    "mode": "read",
+    "paper_ids": [
+     "P01"
+    ]
+   },
+   "seconds": 0.018,
+   "reply": {
+    "session_id": "S3-04",
+    "status": "planned",
+    "plan": {
+     "mode": "read",
+     "question": "What does page 99 say about training cost?",
+     "paper_ids": [
+      "P01"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": null,
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "read awaits /run.",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 23
+    }
+   }
+  },
+  {
+   "action": "run",
+   "request": {
+    "session_id": "S3-04",
+    "action": "run",
+    "question": "",
+    "mode": null,
+    "paper_ids": []
+   },
+   "seconds": 1.666,
+   "reply": {
+    "session_id": "S3-04",
+    "status": "insufficient",
+    "plan": {
+     "mode": "read",
+     "question": "What does page 99 say about training cost?",
+     "paper_ids": [
+      "P01"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": {
+     "markdown": "**Grounding notice:** The model could not produce a verified answer from the retrieved passages. The selected paper does not ground the following general explanation.\n\n### Background knowledge\n\nThe provided passages do not contain information from page 99 or details regarding the training cost of the model described in the paper. In general, training cost for large transformer models is often measured in terms of floating-point operations (FLOPs), hardware accelerator days (such as TPU or GPU days), and financial expenditure for cloud compute resources.",
+     "paper_ids": [
+      "P01"
+     ],
+     "refs": [],
+     "verdict": "insufficient"
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "read awaits /run.",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "running",
+      "tool": null,
+      "outcome": "Approved.",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 125.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 94,
+       "selected_count": 0,
+       "section_count": 0,
+       "estimated_evidence_tokens": 0
+      }
+     },
+     {
+      "step": 5,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1453.0,
+      "input_tokens": 980,
+      "output_tokens": 114,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 6,
+      "kind": "insufficient",
+      "tool": null,
+      "outcome": "Insufficient paper evidence.",
+      "elapsed_ms": 1656.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 980,
+     "output_tokens": 114,
+     "incomplete": false,
+     "history_tokens": 177
+    }
+   }
+  }
+ ],
+ "outages": 0
+}

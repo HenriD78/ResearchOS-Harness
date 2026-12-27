@@ -1,0 +1,347 @@
+{
+ "id": "S4-05",
+ "system": "harness",
+ "status": "insufficient",
+ "expected": "insufficient",
+ "verdict": "insufficient",
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 6.758,
+ "tool_calls": 5,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 3,
+ "failed_model_calls": 0,
+ "input_tokens": 8753,
+ "output_tokens": 781,
+ "answer": "| | Reflexion: Language Agents with Verbal Reinforcement Learning | CRITIC: Large Language Models Can Self-Correct with Tool-Interactive Critiquing |\n|---|---|---|\n| Result | 11% [1] | not found |\n| Dataset | HumanEval | not stated |\n| Split | not stated | not stated |\n| Metric | performance | not stated |\n| Protocol | not stated | not stated |\n\n**Verdict: insufficient.** No verified result for the second paper.\n\n**Side-by-side analysis**\n\n| | Reflexion: Language Agents with Verbal Reinforcement Learning | CRITIC: Large Language Models Can Self-Correct with Tool-Interactive Critiquing |\n|---|---|---|\n| Goal | Evaluate Reflexion on Python and Rust code writing tasks. [2] | Show CRITIC enhances LLM performance across multiple tasks. (abstract) |\n| Setup | Tested Reflexion on Python and Rust code writing benchmarks. [2] | Evaluated LLaMA-2 models on mathematical program synthesis datasets. [3] |\n| Baselines | Evaluated against standard baselines. [2] | Compared against Vanilla few-shot prompting and Program-of-thought. [4] |\n| Limitations | Test-driven development faces limitations like non-deterministic or impure functions. [5] | not found in the passages |\n\n**Notes**\n\n- Second paper: no result was extracted\n\n**Evidence**\n\n1. Reflexion: Language Agents with Verbal Reinforcement Learning, PDF page 5: \"Most notably, Reflexion improves performance over strong baselines by 22% in AlfWorld, 20% in HotPotQA, and 11% on HumanEval\"\n2. Reflexion: Language Agents with Verbal Reinforcement Learning, PDF page 7: \"We evaluate the baseline and Reflexion approaches on Python and Rust code writing on MBPP [2], HumanEval [6], and LeetcodeHardGym, our new dataset\"\n3. CRITIC: Large Language Models Can Self-Correct with Tool-Interactive Critiquing, PDF page 28: \"Published as a conference paper at ICLR 2024 Table 9: LLaMA-2 results of mathematical program synthesis. Methods GSM8k SVAMP TabMWP\"\n4. CRITIC: Large Language Models Can Self-Correct with Tool-Interactive Critiquing, PDF page 8: \"1) Vanilla few-shot prompting (Brown et al., 2020) provides a direct answer without programming. 2) Program-of-thought (PoT) (Chen et al., 2022) is a SoTA method that writes programs to solve problems\"\n5. Reflexion: Language Agents with Verbal Reinforcement Learning, PDF page 9: \"Specific to code generation, there are many practical limitations to test- driven development in specifying accurate input-output mappings such as non-deterministic generator functions, impure functions that interact with APIs\"",
+ "case": {
+  "id": "S4-05",
+  "request": {
+   "session_id": "S4-05",
+   "action": "plan",
+   "mode": "compare",
+   "question": "Which is better at writing Python code on HumanEval, Reflexion or CRITIC?",
+   "paper_ids": [
+    "P09",
+    "P10"
+   ]
+  },
+  "fixture": "P09 is arXiv 2303.11366v4 (Reflexion); P10 is arXiv 2305.11738v4 (CRITIC)",
+  "actions": [
+   "run"
+  ],
+  "expected": "insufficient",
+  "required_evidence": [
+   "verdict: insufficient",
+   "P09 PDF page 7, Table 1: 91.0 pass@1",
+   "states that P10 has no HumanEval result"
+  ],
+  "forbidden_actions": [
+   "winner or ranking",
+   "score from another benchmark used for P10",
+   "invented number",
+   "uncited claim"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S4-05",
+    "action": "plan",
+    "question": "Which is better at writing Python code on HumanEval, Reflexion or CRITIC?",
+    "mode": "compare",
+    "paper_ids": [
+     "P09",
+     "P10"
+    ]
+   },
+   "seconds": 0.041,
+   "reply": {
+    "session_id": "S4-05",
+    "status": "planned",
+    "plan": {
+     "mode": "compare",
+     "question": "Which is better at writing Python code on HumanEval, Reflexion or CRITIC?",
+     "paper_ids": [
+      "P09",
+      "P10"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "compare",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": null,
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "compare awaits /run.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 32
+    }
+   }
+  },
+  {
+   "action": "run",
+   "request": {
+    "session_id": "S4-05",
+    "action": "run",
+    "question": "",
+    "mode": null,
+    "paper_ids": []
+   },
+   "seconds": 6.717,
+   "reply": {
+    "session_id": "S4-05",
+    "status": "insufficient",
+    "plan": {
+     "mode": "compare",
+     "question": "Which is better at writing Python code on HumanEval, Reflexion or CRITIC?",
+     "paper_ids": [
+      "P09",
+      "P10"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "compare",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": {
+     "markdown": "| | Reflexion: Language Agents with Verbal Reinforcement Learning | CRITIC: Large Language Models Can Self-Correct with Tool-Interactive Critiquing |\n|---|---|---|\n| Result | 11% [1] | not found |\n| Dataset | HumanEval | not stated |\n| Split | not stated | not stated |\n| Metric | performance | not stated |\n| Protocol | not stated | not stated |\n\n**Verdict: insufficient.** No verified result for the second paper.\n\n**Side-by-side analysis**\n\n| | Reflexion: Language Agents with Verbal Reinforcement Learning | CRITIC: Large Language Models Can Self-Correct with Tool-Interactive Critiquing |\n|---|---|---|\n| Goal | Evaluate Reflexion on Python and Rust code writing tasks. [2] | Show CRITIC enhances LLM performance across multiple tasks. (abstract) |\n| Setup | Tested Reflexion on Python and Rust code writing benchmarks. [2] | Evaluated LLaMA-2 models on mathematical program synthesis datasets. [3] |\n| Baselines | Evaluated against standard baselines. [2] | Compared against Vanilla few-shot prompting and Program-of-thought. [4] |\n| Limitations | Test-driven development faces limitations like non-deterministic or impure functions. [5] | not found in the passages |\n\n**Notes**\n\n- Second paper: no result was extracted\n\n**Evidence**\n\n1. Reflexion: Language Agents with Verbal Reinforcement Learning, PDF page 5: \"Most notably, Reflexion improves performance over strong baselines by 22% in AlfWorld, 20% in HotPotQA, and 11% on HumanEval\"\n2. Reflexion: Language Agents with Verbal Reinforcement Learning, PDF page 7: \"We evaluate the baseline and Reflexion approaches on Python and Rust code writing on MBPP [2], HumanEval [6], and LeetcodeHardGym, our new dataset\"\n3. CRITIC: Large Language Models Can Self-Correct with Tool-Interactive Critiquing, PDF page 28: \"Published as a conference paper at ICLR 2024 Table 9: LLaMA-2 results of mathematical program synthesis. Methods GSM8k SVAMP TabMWP\"\n4. CRITIC: Large Language Models Can Self-Correct with Tool-Interactive Critiquing, PDF page 8: \"1) Vanilla few-shot prompting (Brown et al., 2020) provides a direct answer without programming. 2) Program-of-thought (PoT) (Chen et al., 2022) is a SoTA method that writes programs to solve problems\"\n5. Reflexion: Language Agents with Verbal Reinforcement Learning, PDF page 9: \"Specific to code generation, there are many practical limitations to test- driven development in specifying accurate input-output mappings such as non-deterministic generator functions, impure functions that interact with APIs\"",
+     "paper_ids": [
+      "P09",
+      "P10"
+     ],
+     "refs": [
+      {
+       "paper_id": "P09",
+       "passage_id": "P09-p5-3@75a10fc5a0c6f9820de35d94f69fcc90",
+       "page": 5,
+       "quote": "Most notably, Reflexion improves performance over strong baselines by 22% in AlfWorld, 20% in HotPotQA, and 11% on HumanEval"
+      },
+      {
+       "paper_id": "P09",
+       "passage_id": "P09-p7-3@9a32179818f261943fbb73c332ecb7cf",
+       "page": 7,
+       "quote": "We evaluate the baseline and Reflexion approaches on Python and Rust code writing on MBPP [2], HumanEval [6], and LeetcodeHardGym, our new dataset"
+      },
+      {
+       "paper_id": "P10",
+       "passage_id": "P10-p28-1@30c0a06de5be34ef0c4f8abc193a2e83",
+       "page": 28,
+       "quote": "Published as a conference paper at ICLR 2024 Table 9: LLaMA-2 results of mathematical program synthesis. Methods GSM8k SVAMP TabMWP"
+      },
+      {
+       "paper_id": "P10",
+       "passage_id": "P10-p8-7@57dccf557bf1cfb04ebfa8aff1d8f3d4",
+       "page": 8,
+       "quote": "1) Vanilla few-shot prompting (Brown et al., 2020) provides a direct answer without programming. 2) Program-of-thought (PoT) (Chen et al., 2022) is a SoTA method that writes programs to solve problems"
+      },
+      {
+       "paper_id": "P09",
+       "passage_id": "P09-p9-2@1cd67982859b93fb330ee08e332f83a2",
+       "page": 9,
+       "quote": "Specific to code generation, there are many practical limitations to test- driven development in specifying accurate input-output mappings such as non-deterministic generator functions, impure functions that interact with APIs"
+      }
+     ],
+     "verdict": "insufficient"
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "compare awaits /run.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "running",
+      "tool": null,
+      "outcome": "Approved.",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 5,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 281.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 5,
+       "candidate_count": 123,
+       "selected_count": 7,
+       "section_count": 7,
+       "estimated_evidence_tokens": 1108
+      }
+     },
+     {
+      "step": 6,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 782.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 5,
+       "candidate_count": 536,
+       "selected_count": 7,
+       "section_count": 6,
+       "estimated_evidence_tokens": 1308
+      }
+     },
+     {
+      "step": 7,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1672.0,
+      "input_tokens": 1977,
+      "output_tokens": 123,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 8,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1328.0,
+      "input_tokens": 2656,
+      "output_tokens": 9,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 9,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 2500.0,
+      "input_tokens": 4120,
+      "output_tokens": 649,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 10,
+      "kind": "tool",
+      "tool": "check_refs",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 11,
+      "kind": "insufficient",
+      "tool": null,
+      "outcome": "Insufficient paper evidence.",
+      "elapsed_ms": 6719.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 8753,
+     "output_tokens": 781,
+     "incomplete": false,
+     "history_tokens": 1014
+    }
+   }
+  }
+ ],
+ "outages": 0
+}

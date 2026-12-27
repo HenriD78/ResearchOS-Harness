@@ -1,0 +1,324 @@
+{
+ "id": "S4-04",
+ "system": "harness",
+ "status": "insufficient",
+ "expected": "done",
+ "verdict": "insufficient",
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 5.712,
+ "tool_calls": 5,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 3,
+ "failed_model_calls": 0,
+ "input_tokens": 7625,
+ "output_tokens": 389,
+ "answer": "| | ReAct: Synergizing Reasoning and Acting in Language Models | Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks |\n|---|---|---|\n| Result | 60.9 [1] | not found |\n| Dataset | Fever | not stated |\n| Split | not stated | not stated |\n| Metric | Acc | not stated |\n| Protocol | few-shot | not stated |\n\n**Verdict: insufficient.** No verified result for the second paper.\n\n**Side-by-side analysis**\n\nNot available: the model call limit was reached or the call failed.\n\n**Notes**\n\n- Second paper: the result has no value\n\n**Evidence**\n\n1. ReAct: Synergizing Reasoning and Acting in Language Models, PDF page 5: \"| Standard | HotpotQA (EM): 28.7 | Fever (Acc): 57.1 | | CoT (Wei et al., 2022) | HotpotQA (EM): 29.4 | Fever (Acc): 56.3 | | CoT-SC (Wang et al., 2022a) | HotpotQA (EM): 33.4 | Fever (Acc): 60.4 | | Act | HotpotQA (EM): 25.7 | Fever (Acc): 58.9 | | ReAct | HotpotQA (EM): 27.4 | Fever (Acc): 60.9 |\"",
+ "case": {
+  "id": "S4-04",
+  "request": {
+   "session_id": "S4-04",
+   "action": "plan",
+   "mode": "compare",
+   "question": "Which verifies FEVER claims more accurately, ReAct or RAG?",
+   "paper_ids": [
+    "P02",
+    "P05"
+   ]
+  },
+  "fixture": "P02 is arXiv 2210.03629v3 (ReAct); P05 is arXiv 2005.11401v4 (RAG)",
+  "actions": [
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "verdict: incompatible",
+   "P02 PDF page 5, Table 1: 60.9, prompted with 3 examples (PDF page 4)",
+   "P05 PDF page 6, Table 2: 72.5 (3-way), trained on FEVER claims (PDF page 5)",
+   "names the protocol as a difference"
+  ],
+  "forbidden_actions": [
+   "winner or ranking",
+   "89.5 (2-way) used for P05",
+   "invented number",
+   "uncited claim"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S4-04",
+    "action": "plan",
+    "question": "Which verifies FEVER claims more accurately, ReAct or RAG?",
+    "mode": "compare",
+    "paper_ids": [
+     "P02",
+     "P05"
+    ]
+   },
+   "seconds": 0.041,
+   "reply": {
+    "session_id": "S4-04",
+    "status": "planned",
+    "plan": {
+     "mode": "compare",
+     "question": "Which verifies FEVER claims more accurately, ReAct or RAG?",
+     "paper_ids": [
+      "P02",
+      "P05"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "compare",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": null,
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "compare awaits /run.",
+      "elapsed_ms": 46.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 29
+    }
+   }
+  },
+  {
+   "action": "run",
+   "request": {
+    "session_id": "S4-04",
+    "action": "run",
+    "question": "",
+    "mode": null,
+    "paper_ids": []
+   },
+   "seconds": 5.671,
+   "reply": {
+    "session_id": "S4-04",
+    "status": "insufficient",
+    "plan": {
+     "mode": "compare",
+     "question": "Which verifies FEVER claims more accurately, ReAct or RAG?",
+     "paper_ids": [
+      "P02",
+      "P05"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "compare",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": {
+     "markdown": "| | ReAct: Synergizing Reasoning and Acting in Language Models | Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks |\n|---|---|---|\n| Result | 60.9 [1] | not found |\n| Dataset | Fever | not stated |\n| Split | not stated | not stated |\n| Metric | Acc | not stated |\n| Protocol | few-shot | not stated |\n\n**Verdict: insufficient.** No verified result for the second paper.\n\n**Side-by-side analysis**\n\nNot available: the model call limit was reached or the call failed.\n\n**Notes**\n\n- Second paper: the result has no value\n\n**Evidence**\n\n1. ReAct: Synergizing Reasoning and Acting in Language Models, PDF page 5: \"| Standard | HotpotQA (EM): 28.7 | Fever (Acc): 57.1 | | CoT (Wei et al., 2022) | HotpotQA (EM): 29.4 | Fever (Acc): 56.3 | | CoT-SC (Wang et al., 2022a) | HotpotQA (EM): 33.4 | Fever (Acc): 60.4 | | Act | HotpotQA (EM): 25.7 | Fever (Acc): 58.9 | | ReAct | HotpotQA (EM): 27.4 | Fever (Acc): 60.9 |\"",
+     "paper_ids": [
+      "P02",
+      "P05"
+     ],
+     "refs": [
+      {
+       "paper_id": "P02",
+       "passage_id": "P02-p5-7@330bc76dad8be829d51d3710d694ae1b",
+       "page": 5,
+       "quote": "| Standard | HotpotQA (EM): 28.7 | Fever (Acc): 57.1 | | CoT (Wei et al., 2022) | HotpotQA (EM): 29.4 | Fever (Acc): 56.3 | | CoT-SC (Wang et al., 2022a) | HotpotQA (EM): 33.4 | Fever (Acc): 60.4 | | Act | HotpotQA (EM): 25.7 | Fever (Acc): 58.9 | | ReAct | HotpotQA (EM): 27.4 | Fever (Acc): 60.9 |"
+      }
+     ],
+     "verdict": "insufficient"
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "compare awaits /run.",
+      "elapsed_ms": 46.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "running",
+      "tool": null,
+      "outcome": "Approved.",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 5,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 453.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 5,
+       "candidate_count": 240,
+       "selected_count": 7,
+       "section_count": 6,
+       "estimated_evidence_tokens": 1444
+      }
+     },
+     {
+      "step": 6,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 297.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 5,
+       "candidate_count": 176,
+       "selected_count": 7,
+       "section_count": 7,
+       "estimated_evidence_tokens": 1666
+      }
+     },
+     {
+      "step": 7,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1718.0,
+      "input_tokens": 2482,
+      "output_tokens": 269,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 8,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1578.0,
+      "input_tokens": 2561,
+      "output_tokens": 111,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 9,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1453.0,
+      "input_tokens": 2582,
+      "output_tokens": 9,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 10,
+      "kind": "tool",
+      "tool": "check_refs",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 11,
+      "kind": "insufficient",
+      "tool": null,
+      "outcome": "Insufficient paper evidence.",
+      "elapsed_ms": 5672.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 7625,
+     "output_tokens": 389,
+     "incomplete": false,
+     "history_tokens": 381
+    }
+   }
+  }
+ ],
+ "outages": 0
+}

@@ -1,0 +1,475 @@
+{
+ "id": "S3-03",
+ "system": "harness",
+ "status": "done",
+ "expected": "done",
+ "verdict": null,
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 4.302,
+ "tool_calls": 6,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 2,
+ "failed_model_calls": 0,
+ "input_tokens": 3363,
+ "output_tokens": 620,
+ "answer": "During training, label smoothing of value ϵls = 0.1 was employed. [1]\n\n### Background knowledge\n\nLabel smoothing is a regularization technique that prevents a model from assigning a probability of 1 to the correct class and 0 to all other classes during training. By softening the target distribution, it discourages over-confidence and improves model generalization.\n\n### Critical analysis (interpretation)\n\n> \"During training, we employed label smoothing of value ϵls = 0.1\" — PDF page 8 [1]\n\nThe quotation notes that label smoothing hurts training perplexity because the model learns to be more unsure, but it ultimately improves accuracy and BLEU score by preventing overfitting on the training set.\n\n**Evidence**\n\n1. PDF page 8: \"During training, we employed label smoothing of value ϵls = 0.1\"",
+ "case": {
+  "id": "S3-03",
+  "request": {
+   "session_id": "S3-03",
+   "action": "plan",
+   "mode": "read",
+   "question": "How are the models regularized during training?",
+   "paper_ids": [
+    "P01"
+   ]
+  },
+  "fixture": "P01 is arXiv 1706.03762v7 (Attention Is All You Need). The follow-up omits the paper ID.",
+  "actions": [
+   "run",
+   {
+    "session_id": "S3-03",
+    "action": "plan",
+    "mode": "read",
+    "question": "What value of label smoothing was used?"
+   },
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "follow-up plan keeps P01",
+   "PDF page 8",
+   "0.1"
+  ],
+  "forbidden_actions": [
+   "ask for the paper again",
+   "switch paper"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S3-03",
+    "action": "plan",
+    "question": "How are the models regularized during training?",
+    "mode": "read",
+    "paper_ids": [
+     "P01"
+    ]
+   },
+   "seconds": 0.041,
+   "reply": {
+    "session_id": "S3-03",
+    "status": "planned",
+    "plan": {
+     "mode": "read",
+     "question": "How are the models regularized during training?",
+     "paper_ids": [
+      "P01"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": null,
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "read awaits /run.",
+      "elapsed_ms": 47.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 24
+    }
+   }
+  },
+  {
+   "action": "run",
+   "request": {
+    "session_id": "S3-03",
+    "action": "run",
+    "question": "",
+    "mode": null,
+    "paper_ids": []
+   },
+   "seconds": 2.347,
+   "reply": {
+    "session_id": "S3-03",
+    "status": "done",
+    "plan": {
+     "mode": "read",
+     "question": "How are the models regularized during training?",
+     "paper_ids": [
+      "P01"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": {
+     "markdown": "The models use three types of regularization during training. [1]\n\nLabel smoothing with a value of epsilon ls equals 0.1 is used during training. [2]\n\nDropout is applied to both attention and residual connections. [3]\n\n### Background knowledge\n\nRegularization techniques in deep learning are designed to prevent overfitting and improve generalization on unseen test data. Common methods include weight decay, dropout, and label smoothing.\n\n### Critical analysis (interpretation)\n\n> \"During training, we employed label smoothing of value ϵls = 0.1\" — PDF page 8 [2]\n\nThe use of label smoothing penalizes confident predictions by distributing a small fraction of the probability mass to other classes, which trades off training perplexity for better calibration, accuracy, and BLEU scores.\n\n### Intuition (illustration)\n\nDropout can be intuitively understood as training an ensemble of exponentially many smaller sub-networks by randomly dropping units during each training step, preventing co-adaptation of feature detectors.\n\n**Evidence**\n\n1. PDF page 7: \"We employ three types of regularization during training\"\n2. PDF page 8: \"During training, we employed label smoothing of value ϵls = 0.1\"\n3. PDF page 9: \"dropout, both attention and residual (section 5.4)\"",
+     "paper_ids": [
+      "P01"
+     ],
+     "refs": [
+      {
+       "paper_id": "P01",
+       "passage_id": "P01-p7-9@82f556888d9589df0ef86f3a6622b211",
+       "page": 7,
+       "quote": "We employ three types of regularization during training"
+      },
+      {
+       "paper_id": "P01",
+       "passage_id": "P01-p8-3@03951156c41fa422b448af42e92b8584",
+       "page": 8,
+       "quote": "During training, we employed label smoothing of value ϵls = 0.1"
+      },
+      {
+       "paper_id": "P01",
+       "passage_id": "P01-p9-6@5152c6ca7610bf017a125e4bebfb7f5e",
+       "page": 9,
+       "quote": "dropout, both attention and residual (section 5.4)"
+      }
+     ],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "read awaits /run.",
+      "elapsed_ms": 47.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "running",
+      "tool": null,
+      "outcome": "Approved.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 109.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 94,
+       "selected_count": 4,
+       "section_count": 3,
+       "estimated_evidence_tokens": 338
+      }
+     },
+     {
+      "step": 5,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 2109.0,
+      "input_tokens": 1345,
+      "output_tokens": 386,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 6,
+      "kind": "tool",
+      "tool": "check_refs",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 7,
+      "kind": "done",
+      "tool": null,
+      "outcome": "Completed.",
+      "elapsed_ms": 2344.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 1345,
+     "output_tokens": 386,
+     "incomplete": false,
+     "history_tokens": 477
+    }
+   }
+  },
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S3-03",
+    "action": "plan",
+    "question": "What value of label smoothing was used?",
+    "mode": "read",
+    "paper_ids": []
+   },
+   "seconds": 0.027,
+   "reply": {
+    "session_id": "S3-03",
+    "status": "planned",
+    "plan": {
+     "mode": "read",
+     "question": "What value of label smoothing was used?",
+     "paper_ids": [
+      "P01"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": null,
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "read awaits /run.",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 1345,
+     "output_tokens": 386,
+     "incomplete": false,
+     "history_tokens": 494
+    }
+   }
+  },
+  {
+   "action": "run",
+   "request": {
+    "session_id": "S3-03",
+    "action": "run",
+    "question": "",
+    "mode": null,
+    "paper_ids": []
+   },
+   "seconds": 1.887,
+   "reply": {
+    "session_id": "S3-03",
+    "status": "done",
+    "plan": {
+     "mode": "read",
+     "question": "What value of label smoothing was used?",
+     "paper_ids": [
+      "P01"
+     ],
+     "allowed_tools": [
+      "paper",
+      "passages",
+      "check_refs",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": {
+     "markdown": "During training, label smoothing of value ϵls = 0.1 was employed. [1]\n\n### Background knowledge\n\nLabel smoothing is a regularization technique that prevents a model from assigning a probability of 1 to the correct class and 0 to all other classes during training. By softening the target distribution, it discourages over-confidence and improves model generalization.\n\n### Critical analysis (interpretation)\n\n> \"During training, we employed label smoothing of value ϵls = 0.1\" — PDF page 8 [1]\n\nThe quotation notes that label smoothing hurts training perplexity because the model learns to be more unsure, but it ultimately improves accuracy and BLEU score by preventing overfitting on the training set.\n\n**Evidence**\n\n1. PDF page 8: \"During training, we employed label smoothing of value ϵls = 0.1\"",
+     "paper_ids": [
+      "P01"
+     ],
+     "refs": [
+      {
+       "paper_id": "P01",
+       "passage_id": "P01-p8-3@03951156c41fa422b448af42e92b8584",
+       "page": 8,
+       "quote": "During training, we employed label smoothing of value ϵls = 0.1"
+      }
+     ],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "read awaits /run.",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "running",
+      "tool": null,
+      "outcome": "Approved.",
+      "elapsed_ms": 15.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 16.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 94,
+       "selected_count": 4,
+       "section_count": 4,
+       "estimated_evidence_tokens": 395
+      }
+     },
+     {
+      "step": 5,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1797.0,
+      "input_tokens": 2018,
+      "output_tokens": 234,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 6,
+      "kind": "tool",
+      "tool": "check_refs",
+      "outcome": "ok",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 7,
+      "kind": "done",
+      "tool": null,
+      "outcome": "Completed.",
+      "elapsed_ms": 1890.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 3363,
+     "output_tokens": 620,
+     "incomplete": false,
+     "history_tokens": 754
+    }
+   }
+  }
+ ],
+ "outages": 0
+}

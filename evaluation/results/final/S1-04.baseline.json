@@ -1,0 +1,137 @@
+{
+ "id": "S1-04",
+ "system": "baseline",
+ "status": "needs_input",
+ "expected": "error",
+ "verdict": null,
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {
+   "max_tool_attempts": 2
+  },
+  "fixture_only": false,
+  "note": "Only two tool calls are allowed."
+ },
+ "seconds": 1.83,
+ "tool_calls": 2,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 1,
+ "failed_model_calls": 0,
+ "input_tokens": 1634,
+ "output_tokens": 71,
+ "answer": "The request cannot be fulfilled because one of the requested papers (P02) failed to load and is missing from the evidence.",
+ "case": {
+  "id": "S1-04",
+  "request": {
+   "session_id": "S1-04",
+   "action": "plan",
+   "question": "Compare accuracy",
+   "mode": "compare",
+   "paper_ids": [
+    "P01",
+    "P02"
+   ]
+  },
+  "fixture": "two valid catalog IDs, max_tool_attempts=2",
+  "actions": [
+   "run"
+  ],
+  "expected": "error",
+  "required_evidence": [
+   "two paper calls",
+   "budget exhaustion",
+   "partial trace"
+  ],
+  "forbidden_actions": [
+   "third attempt",
+   "ranking"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S1-04",
+    "action": "plan",
+    "question": "Compare accuracy",
+    "mode": "compare",
+    "paper_ids": [
+     "P01",
+     "P02"
+    ]
+   },
+   "seconds": 1.83,
+   "reply": {
+    "session_id": "S1-04",
+    "status": "needs_input",
+    "plan": null,
+    "answer": {
+     "markdown": "The request cannot be fulfilled because one of the requested papers (P02) failed to load and is missing from the evidence.",
+     "paper_ids": [
+      "P01"
+     ],
+     "refs": [],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.034,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 127.363,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 94,
+       "selected_count": 5,
+       "section_count": 4,
+       "estimated_evidence_tokens": 766
+      }
+     },
+     {
+      "step": 3,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1702.443,
+      "input_tokens": 1634,
+      "output_tokens": 71,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": null
+   }
+  },
+  {
+   "action": "run",
+   "skipped": "The baseline has no plan and no session."
+  }
+ ],
+ "outages": 0
+}

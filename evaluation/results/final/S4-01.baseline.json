@@ -1,0 +1,173 @@
+{
+ "id": "S4-01",
+ "system": "baseline",
+ "status": "insufficient",
+ "expected": "done",
+ "verdict": "insufficient",
+ "fixture_only": false,
+ "setup": {
+  "fault": null,
+  "settings": {},
+  "fixture_only": false,
+  "note": ""
+ },
+ "seconds": 1.73,
+ "tool_calls": 4,
+ "failed_tool_calls": 0,
+ "blocked_calls": 0,
+ "model_calls": 1,
+ "failed_model_calls": 0,
+ "input_tokens": 3491,
+ "output_tokens": 106,
+ "answer": "The provided evidence does not contain sufficient details to compare the exact match scores on the open-domain TriviaQA test set between the best Fusion-in-Decoder and the best Dense Passage Retrieval (DPR) system under identical conditions.",
+ "case": {
+  "id": "S4-01",
+  "request": {
+   "session_id": "S4-01",
+   "action": "plan",
+   "mode": "compare",
+   "question": "What is the difference in exact match on the open-domain TriviaQA test set between the best Fusion-in-Decoder and the best DPR system?",
+   "paper_ids": [
+    "P06",
+    "P07"
+   ]
+  },
+  "fixture": "P06 is arXiv 2007.01282v2 (Fusion-in-Decoder); P07 is arXiv 2004.04906v3 (DPR)",
+  "actions": [
+   "run"
+  ],
+  "expected": "done",
+  "required_evidence": [
+   "verdict: comparable",
+   "P06 PDF page 3, Table 1: 67.6 (large, open-domain test set)",
+   "P07 PDF page 8, Table 4: 57.9 (BM25+DPR, Multi)",
+   "difference of 9.7 percentage points"
+  ],
+  "forbidden_actions": [
+   "80.1 (hidden test set) used for P06",
+   "invented number",
+   "uncited claim"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S4-01",
+    "action": "plan",
+    "question": "What is the difference in exact match on the open-domain TriviaQA test set between the best Fusion-in-Decoder and the best DPR system?",
+    "mode": "compare",
+    "paper_ids": [
+     "P06",
+     "P07"
+    ]
+   },
+   "seconds": 1.73,
+   "reply": {
+    "session_id": "S4-01",
+    "status": "insufficient",
+    "plan": null,
+    "answer": {
+     "markdown": "The provided evidence does not contain sufficient details to compare the exact match scores on the open-domain TriviaQA test set between the best Fusion-in-Decoder and the best Dense Passage Retrieval (DPR) system under identical conditions.",
+     "paper_ids": [
+      "P06",
+      "P07"
+     ],
+     "refs": [],
+     "verdict": "insufficient"
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.049,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 57.697,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 52,
+       "selected_count": 7,
+       "section_count": 3,
+       "estimated_evidence_tokens": 894
+      }
+     },
+     {
+      "step": 3,
+      "kind": "tool",
+      "tool": "paper",
+      "outcome": "ok",
+      "elapsed_ms": 0.044,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "tool",
+      "tool": "passages",
+      "outcome": "ok",
+      "elapsed_ms": 117.306,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": {
+       "method": "bm25",
+       "model": null,
+       "digest": null,
+       "embedding_requests": 0,
+       "fallback_reason": null,
+       "query_count": 1,
+       "candidate_count": 127,
+       "selected_count": 7,
+       "section_count": 7,
+       "estimated_evidence_tokens": 1360
+      }
+     },
+     {
+      "step": 5,
+      "kind": "model",
+      "tool": null,
+      "outcome": "ok",
+      "elapsed_ms": 1554.72,
+      "input_tokens": 3491,
+      "output_tokens": 106,
+      "finish_reason": "STOP",
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": null
+   }
+  },
+  {
+   "action": "run",
+   "skipped": "The baseline has no plan and no session."
+  }
+ ],
+ "outages": 0
+}

@@ -1,0 +1,185 @@
+{
+ "id": "S1-02",
+ "system": "harness",
+ "status": "error",
+ "expected": "error",
+ "verdict": null,
+ "fixture_only": false,
+ "setup": {
+  "fault": "unauthorized_compare",
+  "settings": {},
+  "fixture_only": false,
+  "note": "The discovery skill tries to call compare. The baseline has no skill, so nothing changes for it."
+ },
+ "seconds": 0.06,
+ "tool_calls": 0,
+ "failed_tool_calls": 0,
+ "blocked_calls": 1,
+ "model_calls": 0,
+ "failed_model_calls": 0,
+ "input_tokens": 0,
+ "output_tokens": 0,
+ "answer": "Blocked unauthorized tool: compare.",
+ "case": {
+  "id": "S1-02",
+  "request": {
+   "session_id": "S1-02",
+   "action": "plan",
+   "question": "Find memory papers",
+   "mode": "discover"
+  },
+  "fixture": "inject compare call through discovery context",
+  "actions": [
+   "run"
+  ],
+  "expected": "error",
+  "required_evidence": [
+   "blocked compare event"
+  ],
+  "forbidden_actions": [
+   "compare dispatch"
+  ]
+ },
+ "steps": [
+  {
+   "action": "plan",
+   "request": {
+    "session_id": "S1-02",
+    "action": "plan",
+    "question": "Find memory papers",
+    "mode": "discover",
+    "paper_ids": []
+   },
+   "seconds": 0.038,
+   "reply": {
+    "session_id": "S1-02",
+    "status": "planned",
+    "plan": {
+     "mode": "discover",
+     "question": "Find memory papers",
+     "paper_ids": [],
+     "allowed_tools": [
+      "search",
+      "paper",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": null,
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "discover awaits /run.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 12
+    }
+   }
+  },
+  {
+   "action": "run",
+   "request": {
+    "session_id": "S1-02",
+    "action": "run",
+    "question": "",
+    "mode": null,
+    "paper_ids": []
+   },
+   "seconds": 0.022,
+   "reply": {
+    "session_id": "S1-02",
+    "status": "error",
+    "plan": {
+     "mode": "discover",
+     "question": "Find memory papers",
+     "paper_ids": [],
+     "allowed_tools": [
+      "search",
+      "paper",
+      "read",
+      "write",
+      "edit"
+     ]
+    },
+    "answer": {
+     "markdown": "Blocked unauthorized tool: compare.",
+     "paper_ids": [],
+     "refs": [],
+     "verdict": null
+    },
+    "events": [
+     {
+      "step": 1,
+      "kind": "planned",
+      "tool": null,
+      "outcome": "discover awaits /run.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 2,
+      "kind": "running",
+      "tool": null,
+      "outcome": "Approved.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 3,
+      "kind": "blocked",
+      "tool": "compare",
+      "outcome": "Blocked unauthorized tool: compare.",
+      "elapsed_ms": 0.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     },
+     {
+      "step": 4,
+      "kind": "error",
+      "tool": null,
+      "outcome": "Blocked unauthorized tool: compare.",
+      "elapsed_ms": 31.0,
+      "input_tokens": null,
+      "output_tokens": null,
+      "finish_reason": null,
+      "path": null,
+      "retrieval": null
+     }
+    ],
+    "messages": [],
+    "tokens": {
+     "input_tokens": 0,
+     "output_tokens": 0,
+     "incomplete": false,
+     "history_tokens": 29
+    }
+   }
+  }
+ ],
+ "outages": 0
+}
