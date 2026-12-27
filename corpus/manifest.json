@@ -1,0 +1,29 @@
+{
+  "note": "Development manifest with three entries. Abstracts are short paraphrases written for testing. Replace with the final 12-paper catalog. PDFs are not required by discovery.",
+  "papers": [
+    {
+      "id": "P01",
+      "title": "Attention Is All You Need",
+      "year": 2017,
+      "abstract": "Proposes the Transformer, a sequence transduction architecture based entirely on attention mechanisms without recurrence or convolution, evaluated on machine translation.",
+      "source_url": "https://arxiv.org/abs/1706.03762v7",
+      "pdf_path": "pdfs/1706.03762v7.pdf"
+    },
+    {
+      "id": "P02",
+      "title": "ReAct: Synergizing Reasoning and Acting in Language Models",
+      "year": 2022,
+      "abstract": "Prompts large language models to interleave reasoning traces with task-specific actions such as search lookups, evaluated on question answering and interactive decision making.",
+      "source_url": "https://arxiv.org/abs/2210.03629v3",
+      "pdf_path": "pdfs/2210.03629v3.pdf"
+    },
+    {
+      "id": "P03",
+      "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+      "year": 2020,
+      "abstract": "Combines a pretrained sequence-to-sequence generator with a dense retriever over a document index, evaluated on open-domain question answering and other knowledge-intensive tasks.",
+      "source_url": "https://arxiv.org/abs/2005.11401v4",
+      "pdf_path": "pdfs/2005.11401v4.pdf"
+    }
+  ]
+}
