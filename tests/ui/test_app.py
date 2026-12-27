@@ -122,9 +122,10 @@ def test_cli_and_streamlit_demo_interoperability_preserves_citations_and_verdict
 
 def test_error_handling_for_missing_skill_and_invalid_plans(tmp_path):
     controller = app.build_controller(session_dir=tmp_path / "sessions")
+    discovery_only = build(Settings(session_dir=tmp_path / "partial"), plugins=[discover.plugin()])
 
     missing = app.plan_request(
-        controller,
+        discovery_only,
         "err-missing-skill",
         "Compare accuracy",
         mode="compare",
@@ -151,7 +152,7 @@ def test_error_handling_for_missing_skill_and_invalid_plans(tmp_path):
 
 def test_skill_availability_and_paper_id_helpers(tmp_path):
     live = app.build_controller(session_dir=tmp_path / "live")
-    assert app.skill_availability(live) == {"discover": True, "read": True, "compare": False}
+    assert app.skill_availability(live) == {"discover": True, "read": True, "compare": True}
     assert app.available_paper_ids(live, corpus_dir=ROOT / "corpus") == [f"P{i:02d}" for i in range(1, 13)]
 
     demo = app.build_controller(session_dir=tmp_path / "demo", demo=True)
