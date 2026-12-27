@@ -14,13 +14,19 @@ from researchos.evidence import locate
 from researchos.evidence.citations import quantities
 from researchos.evidence.pdf import squash
 
-from .rules import normalize, normalize_unit
+from .rules import normalize, normalize_unit, protocol_facts
 
 CONDITIONS = ("dataset", "split", "metric", "protocol")
 MIN_QUOTE_WORDS = 3
 WORD = re.compile(r"[^\W\d_]{2,}")
 # Three numbers with no word between them, such as "28.0 37.0 (+9.0)": a table row whose
 # column headers were lost in extraction. Nothing shows which number is the right one.
+CAPTION = re.compile(r"\s*table\s*\d+", re.I)
+ABBREVIATION = re.compile(r"\(([A-Z]{2,6})\)")
+# These scores lie between 0 and 1, so a value above 1 can only be a percentage.
+CHANGE = re.compile(r"\b(?:gain|improvement|increase|decrease|drop|difference)\b")
+PROPORTION = re.compile(r"\b(?:accuracy|exact match|em|f1|precision|recall|coverage|(?:success|solve) rate)\b")
+SPLIT_NOUN = "sets?|splits?|subset|partition|data|scores?|results|accuracy|questions|examples|samples|instances"
 TABLE_ROW = re.compile(r"\d[\d.,]*+(?:[^\w]+\d[\d.,]*+){2}")
 
 
@@ -36,7 +42,8 @@ class Result(Record):
     metric: str | None = Field(description="What the value measures, for example accuracy.")
     dataset: str | None = Field(description="Dataset or benchmark of this result.")
     split: str | None = Field(description="Evaluation split, for example test.")
-    protocol: str | None = Field(description="Evaluation setting, for example 5-shot.")
+    protocol: str | None = Field(description=(
+        "How the test was run, for example 5-shot, zero-shot, closed-book or open-domain. Never a method or model name."))
     reported_from: str | None = Field(default=None, description=(
         "Name of the other paper when this value is copied from it. Null for the authors' own result."))
 
@@ -47,8 +54,7 @@ def borrowed(result: Result) -> bool:
 
 
 class Extraction(Record):
-    first: Result | None = Field(default=None, description="Result of the first paper, or null.")
-    second: Result | None = Field(default=None, description="Result of the second paper, or null.")
+    result: Result | None = Field(default=None, description="The paper's result, or null.")
 
 
 def label_passages(evidence: list[list[Passage]]) -> list[dict[str, Passage]]:
@@ -57,18 +63,52 @@ def label_passages(evidence: list[list[Passage]]) -> list[dict[str, Passage]]:
             for side, found in enumerate(evidence, 1)]
 
 
-def build_prompt(question: str, papers: list[Paper], sources: list[dict[str, Passage]],
+def build_prompt(question: str, paper: Paper, labeled: dict[str, Passage], shared: str = "",
                  problems: list[str] | None = None) -> str:
-    data = [{"paper": name, "title": paper.title,
-             "passages": [{"passage_id": label, "page": p.page, "text": p.text}
-                          for label, p in labeled.items()]}
-            for name, paper, labeled in zip(("first", "second"), papers, sources, strict=True)]
-    prompt = (f"Papers:\n{json.dumps(data, ensure_ascii=False, indent=1)}\n"
+    """Prompt for one paper. `shared` describes the result already found in the other paper."""
+    data = {"title": paper.title, "passages": [{"passage_id": label, "page": p.page, "text": p.text}
+                                               for label, p in labeled.items()]}
+    prompt = (f"Paper:\n{json.dumps(data, ensure_ascii=False, indent=1)}\n"
               f"Question: {json.dumps(question, ensure_ascii=False)}\n"
-              "Extract the one result of each paper that best answers the question.")
+              "The question may concern two papers. Extract the one result of this paper that best answers it.")
+    if shared:
+        prompt += (f"\nThe result chosen in the other paper is about: {shared}. Prefer a result of this paper on the "
+                   "same dataset and metric if its passages report one.")
     if problems:
         prompt += "\nA previous attempt failed these checks. Fix them or use null:\n- " + "\n- ".join(problems)
     return prompt
+
+
+def abbreviations(evidence: list[list[Passage]]) -> dict[str, str]:
+    """Abbreviations that a passage defines, such as "Natural Questions (NQ)" or "exact match metric (EM)"."""
+    found: dict[str, set[str]] = {}
+    for text in (squash(p.text) for passages in evidence for p in passages):
+        for match in ABBREVIATION.finditer(text):
+            short = match[1]
+            words = re.findall(r"[A-Za-z]+", text[max(0, match.start() - 100):match.start()])[-len(short) - 2:]
+            for i in range(len(words) - len(short), -1, -1):
+                name = words[i:i + len(short)]
+                if "".join(word[0] for word in name).upper() == short:
+                    found.setdefault(short, set()).add(" ".join(name).casefold())
+                    break
+    # Two meanings for one abbreviation: use neither.
+    return {short: names.pop() for short, names in found.items() if len(names) == 1}
+
+
+def _full_name(text: str, names: dict[str, str]) -> str:
+    for short, name in names.items():
+        if name in text.casefold():
+            text = text.replace(f"({short})", "").strip()  # "Exact Match (EM)"
+    return re.sub(r"\b[A-Z]{2,6}\b", lambda match: names.get(match[0], match[0]), text)
+
+
+def _variants(text: str, names: dict[str, str]) -> list[str]:
+    """The text as proposed, then with full names, then with abbreviations: a paper may only write "NQ"."""
+    full = _full_name(text.strip(), names)
+    short = full
+    for abbreviation, name in names.items():
+        short = re.sub(rf"\b{re.escape(name)}\b", abbreviation, short, flags=re.I)
+    return [text, full, short]
 
 
 def _stated(text: str, passages: list[Passage]) -> bool:
@@ -114,7 +154,10 @@ def _quote(result: Result, labeled: dict[str, Passage]) -> tuple[Ref | None, str
     passage = labeled.get(result.passage_id)
     if passage is None:
         return None, f"unknown passage_id {result.passage_id!r}, choose from {', '.join(labeled)}"
-    quote = _locate(result.quote, passage.text)
+    quote = result.quote
+    if CAPTION.match(quote) and "| " in quote:
+        quote = quote[quote.index("| "):]  # The caption and the row are not always neighbors.
+    quote = _locate(quote, passage.text)
     if quote is None:
         return None, f"the quote is not in passage {result.passage_id}"
     quote = _row(quote, passage.text)
@@ -139,8 +182,29 @@ def _units(value: float, quote: str) -> list[str] | None:
     return found or None
 
 
-def to_finding(result: Result | None, labeled: dict[str, Passage]) -> tuple[Finding, list[str]]:
-    """Return the supported finding and the reasons for anything withheld."""
+def _split_stated(text: str, passages: list[Passage]) -> bool:
+    """The split must be used as a noun: "test set" or "test scores", never "to test the model"."""
+    words = [w for w in normalize(text).split() if w not in ("set", "split")]
+    if not words:
+        return False
+    name = r"\s+".join(map(re.escape, words))
+    return any(re.search(rf"\b{name}\s+(?:{SPLIT_NOUN})\b", normalize(p.text)) for p in passages)
+
+
+def _is_method(protocol: str, quote: str) -> bool:
+    """True when the protocol only repeats the row name of a rebuilt table, such as "Standard prompting"."""
+    row, bar, _ = quote.partition(" | ")
+    words = set(normalize(protocol).split())
+    return bool(bar) and not protocol_facts(protocol) and words <= set(re.findall(r"\w+", normalize(row)))
+
+
+def to_finding(result: Result | None, labeled: dict[str, Passage],
+               names: dict[str, str] | None = None) -> tuple[Finding, list[str]]:
+    """Return the supported finding, with a note on anything withheld or deduced.
+
+    `names` gives the full form of the abbreviations that the papers define.
+    """
+    names = names or {}
     if result is None:
         return Finding(), ["no result was extracted"]
     if result.value is None:
@@ -160,8 +224,12 @@ def to_finding(result: Result | None, labeled: dict[str, Passage]) -> tuple[Find
         text = getattr(result, name)
         if not text or not text.strip():
             continue
-        if _stated(text, passages):
-            fields[name] = text.strip()
+        if name == "protocol" and _is_method(text, ref.quote):
+            problems.append(f"protocol {text!r} is the name of the method, not how the test was run")
+        elif name == "split" and not _split_stated(text, passages):
+            problems.append(f"split {text!r} is not stated in the retrieved passages")
+        elif any(_stated(variant, passages) for variant in _variants(text, names)):
+            fields[name] = _full_name(text.strip(), names)
         else:
             problems.append(f"{name} {text!r} is not stated in the retrieved passages")
 
@@ -179,4 +247,10 @@ def to_finding(result: Result | None, labeled: dict[str, Passage]) -> tuple[Find
             fields["unit"] = result.unit.strip()
         else:
             problems.append(f"unit {result.unit!r} is not stated in the cited passage")
+    metric = fields.get("metric")
+    name = normalize(metric)
+    if "unit" not in fields and 1 < result.value <= 100 and PROPORTION.search(name) and not CHANGE.search(name):
+        fields["unit"] = "%"
+        problems = [p for p in problems if not p.startswith("unit ")]
+        problems.append(f"unit % is deduced: {metric} cannot exceed 1, so {result.value:g} is a percentage")
     return Finding(value=result.value, ref=ref, **fields), problems

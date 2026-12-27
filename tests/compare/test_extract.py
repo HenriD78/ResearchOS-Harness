@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from researchos.compare.extract import Extraction, Result, build_prompt, label_passages, to_finding
+from researchos.compare.extract import Extraction, Result, abbreviations, build_prompt, label_passages, to_finding
 from researchos.compare.rules import compare
 from researchos.contracts import Finding, Paper, Passage
 from researchos.evidence import check_refs
@@ -133,9 +133,57 @@ def test_percent_written_in_the_quote_fills_a_missing_unit():
 
 
 def test_unit_must_be_stated_when_the_quote_has_none():
-    bare = "Our method reaches 84.2 accuracy on DemoQA."
-    assert to_finding(result(quote=bare), labeled(bare))[0].unit is None
-    assert to_finding(result(quote=bare), labeled(bare + " All scores are in %."))[0].unit == "%"
+    bare = "Our method reaches 84.2 BLEU on DemoQA."
+    fields = dict(quote=bare, metric="BLEU")
+    assert to_finding(result(**fields), labeled(bare))[0].unit is None
+    assert to_finding(result(**fields), labeled(bare + " All scores are in %."))[0].unit == "%"
+
+
+def test_percent_is_deduced_only_for_a_score_that_cannot_exceed_one():
+    def unit(metric, value):
+        text = f"Our method reaches {value} {metric} on DemoQA."
+        found, problems = to_finding(result(quote=text, metric=metric, value=value, unit=None), labeled(text))
+        return found.unit, " ".join(problems)
+
+    assert unit("accuracy", 84.2)[0] == "%" and "deduced" in unit("accuracy", 84.2)[1]
+    assert unit("exact match", 44.5)[0] == "%"
+    assert unit("accuracy", 0.84)[0] is None  # Never converted.
+    assert unit("accuracy", 1)[0] is None
+    assert unit("latency", 44.5)[0] is None
+
+
+def test_abbreviations_come_from_the_passages_only():
+    texts = [passage("Natural Questions (NQ) and the standard exact match metric (EM)."), passage("See Figure (AB).")]
+    names = abbreviations([texts])
+    assert names["NQ"] == "natural questions" and "AB" not in names
+    clash = [passage("Natural Questions (NQ)."), passage("Noisy Queries (NQ).")]
+    assert abbreviations([clash]) == {}
+
+
+def test_a_defined_abbreviation_is_written_in_full():
+    text = "Our method reaches 84.2% EM on NQ."
+    found, _ = to_finding(result(quote=text, metric="EM", dataset="NQ"), labeled(text), {"NQ": "natural questions"})
+    assert (found.dataset, found.metric) == ("natural questions", "EM")
+    # The paper only writes NQ, and the other paper defines it.
+    fields = dict(quote=text, metric="EM", dataset="Natural Questions")
+    assert to_finding(result(**fields), labeled(text), {"NQ": "natural questions"})[0].dataset == "Natural Questions"
+    assert to_finding(result(**fields), labeled(text))[0].dataset is None
+
+
+def test_method_name_is_not_a_protocol():
+    row = "| Standard prompting | DemoQA accuracy: 84.2 |"
+    fields = dict(quote="Standard prompting | DemoQA accuracy: 84.2", unit=None)
+    found, problems = to_finding(result(**fields, protocol="standard prompting"), labeled(row))
+    assert found.protocol is None and "name of the method" in " ".join(problems)
+    row = "| 5-shot | DemoQA accuracy: 84.2 |"
+    fields["quote"] = "5-shot | DemoQA accuracy: 84.2"
+    assert to_finding(result(**fields, protocol="5-shot"), labeled(row))[0].protocol == "5-shot"
+
+
+def test_caption_joined_to_a_later_row_keeps_the_row():
+    text = "Table 2: Scores.\n| Base model | DemoQA: 70.1 |\n| Ours with search | DemoQA: 84.2 |"
+    found, _ = to_finding(result(quote="Table 2: Scores. | Ours with search | DemoQA: 84.2 |"), labeled(text))
+    assert found.value == 84.2 and "Ours" in found.ref.quote and "Base" not in found.ref.quote
 
 
 def test_other_units_and_negative_values():
@@ -151,21 +199,21 @@ def test_labels_keep_papers_apart_and_prompt_hides_long_ids():
     first, second = label_passages([[passage()], [passage(paper_id="P02")]])
     assert list(first) == ["1-1"] and list(second) == ["2-1"]
     assert to_finding(result(passage_id="2-1"), first)[0] == Finding()
-    papers = [Paper(id=k, title=f"Title {k}", year=2025, abstract="", source_url="", pdf_path="x.pdf")
-              for k in ("P01", "P02")]
-    prompt = build_prompt("Compare accuracy", papers, [first, second])
-    assert "Title P01" in prompt and '"2-1"' in prompt and "@abc" not in prompt
-    assert "failed these checks" not in prompt
-    assert "- wrong value" in build_prompt("q", papers, [first, second], ["wrong value"])
+    paper = Paper(id="P02", title="Title P02", year=2025, abstract="", source_url="", pdf_path="x.pdf")
+    prompt = build_prompt("Compare accuracy", paper, second)
+    assert "Title P02" in prompt and '"2-1"' in prompt and "@abc" not in prompt
+    assert "failed these checks" not in prompt and "other paper is about" not in prompt
+    assert "- wrong value" in build_prompt("q", paper, second, problems=["wrong value"])
+    assert "other paper is about: DemoQA" in build_prompt("q", paper, second, "DemoQA")
 
 
 def test_model_output_is_strictly_validated():
-    assert Extraction.model_validate_json('{"first": null, "second": null}').first is None
+    assert Extraction.model_validate_json('{"result": null}').result is None
     with pytest.raises(ValidationError):
-        Extraction.model_validate({"first": result().model_dump() | {"winner": True}})
+        Extraction.model_validate({"result": result().model_dump() | {"winner": True}})
     skipped = result().model_dump(exclude={"metric"})
     with pytest.raises(ValidationError):
-        Extraction.model_validate({"first": skipped})
+        Extraction.model_validate({"result": skipped})
 
 
 def test_extracted_findings_work_with_the_rules():
@@ -202,3 +250,15 @@ def test_rebuilt_table_quote_stops_after_the_reported_value(quote):
 def test_value_from_another_rebuilt_row_is_withheld():
     found, problems = to_finding(result(quote="ChatGPT Base: 44.0", value=40.1, unit=None), labeled(REBUILT))
     assert found == Finding() and "does not contain the value" in problems[0]
+
+
+@pytest.mark.parametrize("sentence, split", [
+    ("Scores use the test set.", "test"),
+    ("Table 1 gives open-domain test scores.", "test"),
+    ("We sample 500 validation questions.", "test"),
+    ("We insert a sentence to test performance gains.", "test"),
+])
+def test_split_must_be_named_as_a_split(sentence, split):
+    quote = "Our method reaches 84.2% accuracy"
+    found, _ = to_finding(result(split=split), labeled(f"{quote} with 5-shot prompts on DemoQA. {sentence}"))
+    assert found.split == (split if "test set" in sentence or "test scores" in sentence else None)

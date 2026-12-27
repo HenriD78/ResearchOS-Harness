@@ -114,3 +114,25 @@ def test_rules_work_through_the_controller(tmp_path, matched, verdict):
     assert reply.status == "done" and reply.answer.verdict == verdict
     assert [e.tool for e in reply.events if e.kind == "tool"] == [
         "paper", "paper", "passages", "passages", "check_refs", "compare"]
+
+
+@pytest.mark.parametrize("name, left, right, verdict", [
+    ("dataset", "NaturalQuestions", "Natural Questions", "comparable"),
+    ("dataset", "NQ", "Natural Questions", "insufficient"),
+    ("dataset", "NQ", "TriviaQA", "incompatible"),
+    ("metric", "exact match", "exact match accuracy", "insufficient"),
+    ("split", "test set", "test", "comparable"),
+    ("split", "test set", "validation set", "incompatible"),
+    ("protocol", "5-shot prompting", "5-shot", "comparable"),
+    ("protocol", "Open-Domain QA", "open domain", "comparable"),
+    ("protocol", "few-shot", "5-shot", "insufficient"),
+    ("protocol", "few-shot", "zero-shot", "incompatible"),
+    ("protocol", "8-shot chain of thought", "5-shot", "incompatible"),
+    ("protocol", "open-book", "closed-book", "incompatible"),
+    ("protocol", "3 runs", "greedy decoding", "insufficient"),
+])
+def test_different_names_are_not_always_different_conditions(name, left, right, verdict):
+    for a, b in ((left, right), (right, left)):
+        result = compare(finding(**{name: a}), finding("P02", **{name: b}))
+        assert result.verdict == verdict
+        assert verdict == "comparable" or f"{name} ({a} vs {b})" in result.reason

@@ -2,7 +2,7 @@
 
 from researchos.contracts import Answer, Context, Finding, Paper, Passage, Plan, Ref
 
-from .extract import Extraction, build_prompt, label_passages, to_finding
+from .extract import Extraction, abbreviations, build_prompt, label_passages, to_finding
 from .rules import missing_fields
 
 ROWS = ("dataset", "split", "metric", "protocol")
@@ -10,29 +10,31 @@ SIDES = ("First", "Second")
 PASSAGES_PER_PAPER = 6
 
 
-def _check(extraction: Extraction, sources: list[dict[str, Passage]]):
-    checked = [to_finding(result, labeled)
-               for result, labeled in zip((extraction.first, extraction.second), sources, strict=True)]
-    return [finding for finding, _ in checked], [problems for _, problems in checked]
+def _shared(finding: Finding) -> str:
+    return ", ".join(text for text in (finding.dataset, finding.metric) if text)
 
 
 def _extract(question: str, papers: list[Paper], sources: list[dict[str, Passage]], ctx: Context):
-    """One model call for both papers, plus one correction if a proposed result was rejected."""
-    extraction = ctx.generate(build_prompt(question, papers, sources), Extraction)
-    findings, problems = _check(extraction, sources)
-    proposed = (extraction.first, extraction.second)
-    rejected = [f"{side} paper: {problem}"
-                for side, result, finding, found in zip(SIDES, proposed, findings, problems)
-                if result is not None and finding.ref is None for problem in found]
+    """One model call per paper, plus one correction for the first rejected result."""
+    names = abbreviations([list(labeled.values()) for labeled in sources])
+    findings, problems, rejected = [], [], []
+    for i, (paper, labeled) in enumerate(zip(papers, sources, strict=True)):
+        shared = _shared(findings[0]) if findings else ""
+        result = ctx.generate(build_prompt(question, paper, labeled, shared), Extraction).result
+        finding, found = to_finding(result, labeled, names)
+        findings.append(finding)
+        problems.append(found)
+        if result is not None and finding.ref is None:
+            rejected.append(i)
     if rejected:
+        i = rejected[0]
+        prompt = build_prompt(question, papers[i], sources[i], _shared(findings[1 - i]), problems[i])
         # Optional: skipped when the remaining calls or time do not allow it.
-        repaired = ctx.generate(build_prompt(question, papers, sources, rejected), Extraction, optional=True)
+        repaired = ctx.generate(prompt, Extraction, optional=True)
         if repaired is not None:
-            new_findings, new_problems = _check(repaired, sources)
-            for i, finding in enumerate(findings):
-                # A correction never replaces a result that already passed the checks.
-                if finding.ref is None and new_findings[i].ref is not None:
-                    findings[i], problems[i] = new_findings[i], new_problems[i]
+            finding, found = to_finding(repaired.result, sources[i], names)
+            if finding.ref is not None:
+                findings[i], problems[i] = finding, found
     return findings, problems
 
 
@@ -56,7 +58,7 @@ def _render(papers: list[Paper], findings: list[Finding], problems: list[list[st
     parts = ["\n".join(table), f"**Verdict: {verdict}.** {reason}"]
     notes = [f"- {side} paper: {problem}" for side, found in zip(SIDES, problems) for problem in found]
     if notes:
-        parts.append("**Not used**\n\n" + "\n".join(notes))
+        parts.append("**Notes**\n\n" + "\n".join(notes))
     if refs:
         # Keep this section last. The terminal turns it into clickable citations.
         titles = {paper.id: paper.title for paper in papers}
@@ -67,10 +69,11 @@ def _render(papers: list[Paper], findings: list[Finding], problems: list[list[st
 
 def execute(plan: Plan, ctx: Context) -> Answer:
     papers = [ctx.call("paper", paper_id=paper_id) for paper_id in plan.paper_ids]
-    # The question alone favours passages that describe the topic. The second query also
-    # looks for the sections that report scores.
+    # The question alone favours passages that describe the topic. The other queries
+    # look for the sections that report scores and for how the test was run.
     evidence = [ctx.call("passages", paper=paper, query=plan.question, k=PASSAGES_PER_PAPER,
-                         queries=[f"{plan.question} results"]) for paper in papers]
+                         queries=[f"{plan.question} results",
+                                  f"{plan.question} evaluation metric few-shot prompts"]) for paper in papers]
     findings, problems = _extract(plan.question, papers, label_passages(evidence), ctx)
 
     refs = [finding.ref for finding in findings if finding.ref is not None]
