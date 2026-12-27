@@ -3,7 +3,8 @@
 import pytest
 from pydantic import ValidationError
 
-from researchos.compare.extract import Extraction, Result, abbreviations, build_prompt, label_passages, to_finding
+from researchos.compare.extract import (Extraction, Result, Setting, abbreviations, build_prompt, label_passages, to_finding,
+                                        to_protocol)
 from researchos.compare.rules import compare
 from researchos.contracts import Finding, Paper, Passage
 from researchos.evidence import check_refs
@@ -262,3 +263,29 @@ def test_split_must_be_named_as_a_split(sentence, split):
     quote = "Our method reaches 84.2% accuracy"
     found, _ = to_finding(result(split=split), labeled(f"{quote} with 5-shot prompts on DemoQA. {sentence}"))
     assert found.split == (split if "test set" in sentence or "test scores" in sentence else None)
+
+
+@pytest.mark.parametrize("text, quote, found", [
+    # Shortened from real papers: RAG, Fusion-in-Decoder and Cannot Self-Correct.
+    ("Table 1: Open-Domain QA Test Scores. | RAG sequence model | NQ: 44.5 |", "Table 1: Open-Domain QA Test Scores", True),
+    ("The open-domain version of NaturalQuestions has short answers.", "The open-domain version of NaturalQuestions", True),
+    ("Table 1: On TriviaQA, we use the open domain test set. | FiD large model | NQ: 44.5 |",
+     "Table 1: On TriviaQA, we use the open domain test set", False),
+    ("We test models in an open-domain setting on the same set.", "We test models in an open-domain setting", False),
+])
+def test_protocol_must_belong_to_the_result(text, quote, found):
+    score = "| Method name here | NQ: 44.5 |"
+    sources = labeled(text, score)
+    cited = "1-1" if "44.5" in text else "1-2"
+    ref = to_finding(result(passage_id=cited, quote=text[text.index("| "):] if cited == "1-1" else score,
+                            value=44.5, unit=None), sources)[0].ref
+    finding = Finding(dataset="Natural Questions", value=44.5, ref=ref)
+    protocol, source = to_protocol(Setting(passage_id="1-1", quote=quote, protocol="open-domain"), sources, finding, {})
+    assert (protocol, source is not None) == (("open-domain", True) if found else (None, False))
+
+
+def test_generic_prompting_is_not_a_protocol():
+    text = TEXT + " We use standard prompting."
+    for name in ("standard prompting", "prompting"):
+        assert to_finding(result(protocol=name), labeled(text))[0].protocol is None
+    assert to_finding(result(protocol="5-shot prompting"), labeled(text))[0].protocol == "5-shot prompting"

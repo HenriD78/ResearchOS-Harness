@@ -29,7 +29,7 @@ from researchos.core.events import retrieval_info
 from researchos.core.history import CHARS_PER_TOKEN
 from researchos.core.providers.base import ProviderError, finish_reason, usage
 
-PASSAGES_PER_PAPER = 6  # The most that a ResearchOS skill retrieves per paper.
+PASSAGES_PER_PAPER = 7  # The most that a ResearchOS skill retrieves per paper.
 RESULTS = {"search": TypeAdapter(list[Paper]), "paper": TypeAdapter(Paper), "passages": TypeAdapter(list[Passage])}
 
 PROMPT = """You are a research assistant. Answer the question using only the papers and passages below.

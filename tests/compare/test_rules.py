@@ -136,3 +136,14 @@ def test_different_names_are_not_always_different_conditions(name, left, right, 
         result = compare(finding(**{name: a}), finding("P02", **{name: b}))
         assert result.verdict == verdict
         assert verdict == "comparable" or f"{name} ({a} vs {b})" in result.reason
+
+
+def test_dataset_name_in_the_metric_is_ignored():
+    assert compare(finding(metric="DemoQA accuracy"), finding("P02", metric="accuracy on DemoQA")).verdict == "comparable"
+    assert compare(finding(metric="DemoQA accuracy"), finding("P02", metric="DemoQA F1")).verdict == "incompatible"
+
+
+def test_insufficient_says_what_already_matches():
+    reason = compare(finding(), finding("P02", protocol=None)).reason
+    assert "Already matching: dataset, split, metric, unit" in reason and "not ranked" in reason
+    assert "Already matching" not in compare(finding(), finding("P02", value=None)).reason

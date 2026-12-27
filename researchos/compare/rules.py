@@ -10,6 +10,7 @@ CONDITIONS = ("dataset", "split", "metric", "protocol", "unit")
 PERCENT = {"%", "percent", "per cent", "percentage"}
 SHOTS = re.compile(r"\b(zero|one|few|\d+) shot\b")
 BOOK = re.compile(r"\b(open|closed) book\b")
+DOMAIN = re.compile(r"\b(open|closed) domain\b")
 # Words that do not change an evaluation setting: "5-shot" and "5-shot prompting" are the same.
 FILLER = {"a", "the", "with", "prompt", "prompts", "prompting", "setting", "setup", "evaluation", "example",
           "examples", "exemplars", "qa", "question", "answering"}
@@ -32,13 +33,15 @@ def _condition(finding: Finding, name: str) -> str:
 
 
 def protocol_facts(text: str | None) -> dict[str, str]:
-    """The parts of a protocol that can be compared for certain: number of shots, open or closed book."""
+    """The parts of a protocol that can be compared for certain: number of shots, open or closed book or domain."""
     name = normalize(text)
     facts = {}
     if match := SHOTS.search(name):
         facts["shots"] = {"zero": "0", "one": "1"}.get(match[1], match[1])
     if match := BOOK.search(name):
         facts["book"] = match[1]
+    if match := DOMAIN.search(name):
+        facts["domain"] = match[1]
     return facts
 
 
@@ -52,9 +55,16 @@ def _same_protocol(left: str, right: str) -> bool | None:
     return True if set(left.split()) - FILLER == set(right.split()) - FILLER else None
 
 
+def _metric(finding: Finding) -> str:
+    """The metric without the dataset name: "GSM8K accuracy" is accuracy."""
+    name, dataset = normalize(finding.metric), normalize(finding.dataset)
+    rest = re.sub(rf"\b{re.escape(dataset)}\b", " ", name) if dataset else name
+    return " ".join(w for w in rest.split() if w not in ("on", "in")) or name
+
+
 def same(name: str, left: Finding, right: Finding) -> bool | None:
     """True or False when it is certain. None when two names may or may not mean the same thing."""
-    a, b = _condition(left, name), _condition(right, name)
+    a, b = (_metric(left), _metric(right)) if name == "metric" else (_condition(left, name), _condition(right, name))
     if a.replace(" ", "") == b.replace(" ", ""):
         return True
     if name == "unit":
@@ -103,11 +113,13 @@ def compare(left: Finding, right: Finding) -> Comparison:
     missing = {"first": missing_fields(left), "second": missing_fields(right)}
     gaps = "; ".join(f"{side} result: {', '.join(names)}" for side, names in missing.items() if names)
     no_result = any(name in names for names in missing.values() for name in ("value", "reference"))
-    different, unclear = [], []
+    different, unclear, matching = [], [], []
     for name in CONDITIONS:
         if _condition(left, name) and _condition(right, name):
             match = same(name, left, right)
-            if not match:
+            if match:
+                matching.append(name)
+            else:
                 pair = f"{name} ({getattr(left, name).strip()} vs {getattr(right, name).strip()})"
                 (unclear if match is None else different).append(pair)
     if different and not no_result:
@@ -119,6 +131,8 @@ def compare(left: Finding, right: Finding) -> Comparison:
         verdict, reason = "insufficient", f"Missing information. {gaps}." if gaps else ""
         if unclear:
             reason = f"{reason} Not clear whether these are the same: {', '.join(unclear)}.".strip()
+        if matching and not no_result:
+            reason += f" Already matching: {', '.join(matching)}. The values are shown side by side, not ranked."
     else:
         verdict = "comparable"
         # Higher is not always better, and one pair of scores proves no significance.

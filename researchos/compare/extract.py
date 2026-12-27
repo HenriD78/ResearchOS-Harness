@@ -14,7 +14,7 @@ from researchos.evidence import locate
 from researchos.evidence.citations import quantities
 from researchos.evidence.pdf import squash
 
-from .rules import normalize, normalize_unit, protocol_facts
+from .rules import FILLER, normalize, normalize_unit, protocol_facts
 
 CONDITIONS = ("dataset", "split", "metric", "protocol")
 MIN_QUOTE_WORDS = 3
@@ -55,6 +55,12 @@ def borrowed(result: Result) -> bool:
 
 class Extraction(Record):
     result: Result | None = Field(default=None, description="The paper's result, or null.")
+
+
+class Setting(Record):
+    passage_id: str = Field(description="Label of the passage that states the setting.")
+    quote: str = Field(description="Continuous excerpt of that passage that states the setting, copied exactly.")
+    protocol: str = Field(description="Only the setting, for example 5-shot, zero-shot, closed-book or open-domain.")
 
 
 def label_passages(evidence: list[list[Passage]]) -> list[dict[str, Passage]]:
@@ -118,7 +124,7 @@ def _stated(text: str, passages: list[Passage]) -> bool:
     return any(w[-1].isalpha() for w in words) and any(words <= set(re.findall(r"\w+", normalize(p.text))) for p in passages)
 
 
-def _locate(quote: str, text: str) -> str | None:
+def find_quote(quote: str, text: str) -> str | None:
     """Find the quote. Add a neighboring word when the shared check needs it.
 
     locate() refuses a cut between a number and the next word, which may be its unit.
@@ -157,7 +163,7 @@ def _quote(result: Result, labeled: dict[str, Passage]) -> tuple[Ref | None, str
     quote = result.quote
     if CAPTION.match(quote) and "| " in quote:
         quote = quote[quote.index("| "):]  # The caption and the row are not always neighbors.
-    quote = _locate(quote, passage.text)
+    quote = find_quote(quote, passage.text)
     if quote is None:
         return None, f"the quote is not in passage {result.passage_id}"
     quote = _row(quote, passage.text)
@@ -192,9 +198,11 @@ def _split_stated(text: str, passages: list[Passage]) -> bool:
 
 
 def _is_method(protocol: str, quote: str) -> bool:
-    """True when the protocol only repeats the row name of a rebuilt table, such as "Standard prompting"."""
+    """True for a method name: "standard prompting", or the row name of a rebuilt table."""
     row, bar, _ = quote.partition(" | ")
     words = set(normalize(protocol).split())
+    if words <= FILLER | {"standard", "direct"}:
+        return True
     return bool(bar) and not protocol_facts(protocol) and words <= set(re.findall(r"\w+", normalize(row)))
 
 
@@ -254,3 +262,33 @@ def to_finding(result: Result | None, labeled: dict[str, Passage],
         problems = [p for p in problems if not p.startswith("unit ")]
         problems.append(f"unit % is deduced: {metric} cannot exceed 1, so {result.value:g} is a percentage")
     return Finding(value=result.value, ref=ref, **fields), problems
+
+
+def _about(quote: str, labeled: dict[str, Passage], finding: Finding, names: dict[str, str]) -> bool:
+    """The setting must belong to this result: the quote names its dataset, or is the caption of its own table."""
+    def compact(text: str) -> str:
+        return re.sub(r"[\W_]+", "", text).casefold()
+
+    if finding.dataset and any(compact(name) in compact(quote) for name in _variants(finding.dataset, names)):
+        return True
+    # Names such as TriviaQA or GSM8K: the caption then describes another dataset.
+    others = [w for w in re.findall(r"\w+", quote) if sum(c.isupper() for c in w) > 1 and w != "QA"]
+    table = next(p.text for p in labeled.values() if p.id == finding.ref.passage_id)
+    return bool(CAPTION.match(quote)) and not others and find_quote(quote, table) is not None
+
+
+def to_protocol(setting: Setting | None, labeled: dict[str, Passage], finding: Finding,
+                names: dict[str, str]) -> tuple[str | None, Ref | None]:
+    """Return the setting and its source only when an exact quote names it for this result."""
+    passage = labeled.get(setting.passage_id) if setting else None
+    if passage is None:
+        return None, None
+    quote = find_quote(setting.quote, passage.text)
+    facts = protocol_facts(setting.protocol)
+    if quote is None or len(WORD.findall(quote)) < MIN_QUOTE_WORDS or not facts:
+        return None, None
+    if protocol_facts(quote) != facts:
+        return None, None  # The quote names no setting, or another one.
+    if not _about(quote, labeled, finding, names):
+        return None, None
+    return setting.protocol.strip(), Ref(paper_id=passage.paper_id, passage_id=passage.id, page=passage.page, quote=quote)
