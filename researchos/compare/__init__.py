@@ -9,4 +9,4 @@ from .skill import execute
 
 
 def plugin() -> Plugin:
-    return Plugin("compare", Path(__file__).with_name("SKILL.md"), {"compare": compare}, execute, version="1")
+    return Plugin("compare", Path(__file__).with_name("SKILL.md"), {"compare": compare}, execute, version="2")

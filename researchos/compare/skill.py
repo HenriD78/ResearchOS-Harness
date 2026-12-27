@@ -7,6 +7,7 @@ from .rules import missing_fields
 
 ROWS = ("dataset", "split", "metric", "protocol")
 SIDES = ("First", "Second")
+PASSAGES_PER_PAPER = 6
 
 
 def _check(extraction: Extraction, sources: list[dict[str, Passage]]):
@@ -66,7 +67,10 @@ def _render(papers: list[Paper], findings: list[Finding], problems: list[list[st
 
 def execute(plan: Plan, ctx: Context) -> Answer:
     papers = [ctx.call("paper", paper_id=paper_id) for paper_id in plan.paper_ids]
-    evidence = [ctx.call("passages", paper=paper, query=plan.question) for paper in papers]
+    # The question alone favours passages that describe the topic. The second query also
+    # looks for the sections that report scores.
+    evidence = [ctx.call("passages", paper=paper, query=plan.question, k=PASSAGES_PER_PAPER,
+                         queries=[f"{plan.question} results"]) for paper in papers]
     findings, problems = _extract(plan.question, papers, label_passages(evidence), ctx)
 
     refs = [finding.ref for finding in findings if finding.ref is not None]

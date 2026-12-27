@@ -126,6 +126,16 @@ def test_prompt_contains_the_skill_and_both_papers(run):
     assert '"1-1"' in model.prompts[0] and '"2-1"' in model.prompts[0]
 
 
+def test_search_reaches_the_results_section(run):
+    # Many passages repeat the question's words. The score is in a section that does not.
+    topic = [[f"{n} Background", f"Retrieval accuracy matters. We compare retrieval accuracy, part {n}."]
+             for n in range(1, 9)]
+    score = [["9 Results", "On the test split of DemoQA with 5-shot prompts, the method reaches 81% exact match."]]
+    model = Model((result(1, 84), None))
+    run(model, right=topic + score)
+    assert "the method reaches 81% exact match" in model.prompts[0]
+
+
 def test_plugin_is_installed_by_default(tmp_path):
     app = build(Settings(session_dir=tmp_path), model=Model())
-    assert app.registry.skills["compare"].version == "1" and "compare" in app.registry.tools
+    assert app.registry.skills["compare"].version == "2" and "compare" in app.registry.tools
