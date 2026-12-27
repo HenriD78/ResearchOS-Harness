@@ -165,10 +165,13 @@ def test_execute_without_matches(corpus):
     assert answer == Answer(markdown=EMPTY, paper_ids=[])
 
 
-def test_shipped_development_manifest_is_valid():
+def test_shipped_corpus_manifest_has_twelve_valid_papers_and_pdfs():
     catalog = load_catalog(Path(__file__).parents[2] / "corpus")
-    assert 2 <= len(catalog) <= 12
-    assert all(paper.pdf_path.suffix == ".pdf" for paper in catalog.values())
+    assert list(catalog) == [f"P{i:02d}" for i in range(1, 13)]
+    for paper in catalog.values():
+        assert isinstance(paper, Paper)
+        assert paper.pdf_path.suffix == ".pdf"
+        assert paper.pdf_path.is_file() and paper.pdf_path.stat().st_size > 0
 
 
 def test_controller_plans_then_runs_discovery(corpus, tmp_path):
