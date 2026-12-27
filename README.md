@@ -37,6 +37,18 @@ python -m pip install -c requirements.lock -e '.[test]'
 researchos --demo
 ```
 
+On Windows, run these commands in PowerShell. They work without activating
+the virtual environment or enabling symbolic links.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -c requirements.lock -e ".[test]"
+.\.venv\Scripts\python.exe -m researchos.ui.cli --demo
+```
+
+Use `/pdf papers/study.pdf` or `/pdf papers\study.pdf` for workspace PDFs.
+Tests that require creating a symbolic link skip if Windows denies that privilege.
+
 Try these commands in the terminal. The first run streams two scripted claims through
 the reading skill's citation checks. The second compares the two synthetic experiments.
 
@@ -88,7 +100,10 @@ resume a conversation. Creating a workspace with an existing name leaves it unto
 
 In the terminal, `/list` shows folders opened by the CLI with the same session storage.
 The active workspace appears first. Use `/list papers` to see PDFs in that folder
-and its subfolders. Copy a relative path into `/pdf`. Spaces are fine.
+and its subfolders. Type `/pdf ` or `/pdf papers/` to browse matching PDFs, or
+press Tab to open the completion menu. Spaces are fine.
+The same menu suggests workspace names, conversation IDs, citation numbers and
+known paper IDs. Research commands also offer editable question starters.
 
 ```text
 /list
@@ -138,7 +153,7 @@ Use `/new` to start at zero or `/resume` to restore a conversation's totals.
 | Start a conversation | `/new [name]` or Ctrl+N |
 | Switch conversations | `/resume`, `/sessions` or Ctrl+O, then type to filter and use ↑ ↓ Enter or Esc |
 | Resume by ID or latest activity | `/resume <id>` or `/continue` |
-| Complete commands or recall inputs | Tab or ↑ ↓ |
+| Complete commands and arguments | Type `/` or an argument, use Tab or ↑ ↓ to select |
 | Interrupt work | Ctrl+C |
 | Clear the terminal | `/clear` or Ctrl+L |
 | Reset ResearchOS and exit | `/reset`, then type `RESET` to confirm |
@@ -175,6 +190,11 @@ The [controller](researchos/core/controller.py) exposes one Python entry point,
 
 The default budget allows **8 tool attempts**, **3 model calls** and **1 retry** for a transient tool failure.
 Routing and model-generated summaries count toward the model budget.
+
+Each model call has a 180-second limit within 240 seconds of active work.
+Ctrl+C records elapsed time when the session can be saved. After a process crash,
+an unfinished call costs its full time reservation. If an older `config.toml` sets
+`timeout = 300`, remove that override to use the current default and make a fresh plan.
 
 Each session ID identifies one linear conversation under `.researchos/sessions/`.
 Reusing the ID restores the last selected paper and the latest discovery ranking.

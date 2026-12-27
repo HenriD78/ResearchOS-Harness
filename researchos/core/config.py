@@ -27,7 +27,7 @@ class Settings(Record):
     history_budget: int = Field(default=1000, gt=0)
     keep_recent_tokens: int = Field(default=600, gt=0)
     summary_max_tokens: int = Field(default=400, gt=0)
-    timeout: float = Field(default=300.0, gt=0, strict=True)
+    timeout: float = Field(default=180.0, gt=0, strict=True)
     tool_timeout_seconds: float = Field(default=30.0, gt=0, strict=True)
     total_timeout_seconds: float = Field(default=240.0, gt=0, strict=True)
     max_tokens: int = Field(default=2048, gt=0)

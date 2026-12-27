@@ -101,21 +101,73 @@ def test_restart_charges_completed_time_and_unfinished_reservation(tmp_path, clo
 
     model.generate.side_effect = generate
     items[0] = replace(items[0], execute=execute)
-    search = Mock(side_effect=[KeyboardInterrupt(), []])
+    class ProcessCrash(BaseException):
+        pass
+
+    search = Mock(side_effect=[ProcessCrash(), []])
     items[0].tools["search"] = search
     ctl = build(settings, plugins=items, model=model)
     ctl.handle(PLAN)
-    with pytest.raises(KeyboardInterrupt):
+    with pytest.raises(ProcessCrash):
         ctl.handle(RUN)
     path, = tmp_path.glob("*.jsonl")
-    last = json.loads(path.read_text().splitlines()[-1])
+    last = json.loads(path.read_text(encoding="utf-8").splitlines()[-1])
     assert (last["active_seconds"], last["reserved_seconds"]) == (2, 3)
     clock.return_value += 900
     reply = build(settings, plugins=items, model=model).handle(RUN)
     assert reply.status == ("error" if total == 5 else "done")
     assert search.call_count == (1 if total == 5 else 2)
-    assert json.loads(path.read_text().splitlines()[-1])["active_seconds"] == 5
+    assert json.loads(path.read_text(encoding="utf-8").splitlines()[-1])["active_seconds"] == 5
     model.generate.assert_called_once()
+
+
+def test_default_timeout_leaves_time_to_resume_after_model_crash(tmp_path, clock):
+    settings = Settings(session_dir=tmp_path)
+    items = plugins()
+    items[0] = replace(items[0], execute=lambda p, c: c.generate("Answer", Answer))
+    model = Mock()
+    model.generate.side_effect = [SystemExit(), Answer(markdown="Done")]
+    ctl = build(settings, plugins=items, model=model)
+    ctl.handle(PLAN)
+    with pytest.raises(SystemExit):
+        ctl.handle(RUN)
+    clock.return_value += 900
+    reply = build(settings, plugins=items, model=model).handle(RUN)
+    assert reply.status == "done"
+    assert [e.outcome for e in reply.events if e.kind == "model"] == ["interrupted", "ok"]
+    path, = tmp_path.glob("*.jsonl")
+    assert json.loads(path.read_bytes().splitlines()[-1])["active_seconds"] == settings.timeout
+
+
+def test_interrupted_model_charges_only_elapsed_time(tmp_path, clock):
+    settings = Settings(session_dir=tmp_path, total_timeout_seconds=3, timeout=10)
+    items = plugins()
+    items[0] = replace(items[0], execute=lambda p, c: c.generate("Answer", Answer))
+    model = Mock()
+
+    def generate(prompt, schema):
+        if model.generate.call_count == 1:
+            assert deadline.remaining() == 3
+            clock.return_value += 1
+            raise KeyboardInterrupt
+        assert deadline.remaining() == 2
+        clock.return_value += 1
+        return Answer(markdown="Done")
+
+    model.generate.side_effect = generate
+    ctl = build(settings, plugins=items, model=model)
+    ctl.handle(PLAN)
+    with pytest.raises(KeyboardInterrupt):
+        ctl.handle(RUN)
+    path, = tmp_path.glob("*.jsonl")
+    last = json.loads(path.read_text(encoding="utf-8").splitlines()[-1])
+    assert (last["type"], last["active_seconds"]) == ("operation_end", 1)
+    assert last["event"]["elapsed_ms"] == 1000
+    clock.return_value += 900
+    result = build(settings, plugins=items, model=model).handle(RUN)
+    assert result.status == "done"
+    assert [e.outcome for e in result.events if e.kind == "model"] == ["interrupted", "ok"]
+    assert json.loads(path.read_text(encoding="utf-8").splitlines()[-1])["active_seconds"] == 2
 
 
 def test_exhausted_summary_stops_generation(tmp_path, clock):
@@ -144,7 +196,7 @@ def test_timeout_at_atomic_replacement(tmp_path, clock, monkeypatch, committed):
     settings = Settings(session_dir=tmp_path / "logs", workspace_dir=tmp_path, total_timeout_seconds=1)
     items = plugins()
     path = tmp_path / "note.md"
-    path.write_text("before")
+    path.write_text("before", encoding="utf-8")
     original_snapshot = Workspace.snapshot
     original_replace = os.replace
 
@@ -170,7 +222,7 @@ def test_timeout_at_atomic_replacement(tmp_path, clock, monkeypatch, committed):
     reply = ctl.handle(RUN)
     assert reply.status == "error" and "time budget" in reply.answer.markdown
     assert [e.outcome for e in reply.events if e.tool] == ["ok" if committed else "timeout"]
-    assert path.read_text() == ("after" if committed else "before")
+    assert path.read_text(encoding="utf-8") == ("after" if committed else "before")
     assert ctl.handle(RUN) == reply
 
 

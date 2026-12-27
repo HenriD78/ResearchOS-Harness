@@ -9,9 +9,12 @@ from researchos.contracts import MissingDependencyError, ToolError
 from . import deadline
 from .config import Settings
 from .events import LiveEvent, Stop, retrieval_info
+from .history import CHARS_PER_TOKEN
 from .providers.base import ProviderError, finish_reason, usage
 from .diagnostics import record
 from .sessions import SessionError, SessionManager, fingerprint
+
+CORRECTION = "\nThe previous response failed schema validation. Return valid JSON matching the supplied schema."
 
 
 class Execution:
@@ -30,7 +33,7 @@ class Execution:
             raise Stop("Execution sequence changed. Create a new plan.")
 
     def invoke(self, name: str | None, inputs: dict, result: TypeAdapter, operation, *, routing=False,
-               path: str | None = None, optional=False):
+               path: str | None = None, optional=False, check=None):
         if self.failure:
             raise self.failure
         if optional:
@@ -44,7 +47,7 @@ class Execution:
                     return None
         try:
             return self._invoke(name, inputs, result, operation, "routing" if routing else "skill", path,
-                                optional=optional)
+                                optional=optional, check=check)
         except Stop as exc:
             self.failure = exc
             raise
@@ -63,7 +66,7 @@ class Execution:
             self.session.remaining()
             return None
 
-    def _invoke(self, name, inputs, result, operation, purpose, path=None, *, optional=False):
+    def _invoke(self, name, inputs, result, operation, purpose, path=None, *, optional=False, check=None):
         self.session.remaining()
         kind = "tool" if name else "model"
         position = 0
@@ -71,23 +74,40 @@ class Execution:
             self.position += 1
             position = self.position
         signature = fingerprint([name, inputs, result.json_schema()])
+        prompt = inputs.get("prompt") if name is None else None
+        can_correct = (name is None and purpose != "compaction"
+                       and len(prompt) + len(CORRECTION) <= self.settings.context_budget * CHARS_PER_TOKEN)
+        correcting = False
         if position and position <= len(self.saved):
             saved = self.saved[position - 1]
             if saved.signature != signature:
                 raise Stop("Execution sequence changed. Create a new plan.")
             if saved.result is not None:
                 restored = result.validate_json(json.dumps(saved.result), strict=True)
+                if check is not None:
+                    check(restored)
                 self.session.notify(LiveEvent("checkpoint_reused", saved.event))
                 return restored
             # A crash can also occur after a failed attempt was committed but
             # before the terminal reply was saved. Never repeat a permanent fault.
             previous = saved.event
-            if previous.outcome != "interrupted" and not (
+            if can_correct and previous.outcome == "invalid_output" and saved.invalid_outputs == 1:
+                correcting = True
+            elif not (previous.outcome == "interrupted" and not saved.invalid_outputs) and not (
                 name and name not in ("write", "edit") and previous.outcome in ("timeout", "transient")
             ):
                 if optional:
                     return None
                 raise Stop(f"Previous {name or 'model'} attempt failed. Create a new plan.")
+
+        if name and name not in ("write", "edit"):
+            for previous in reversed(self.session.state.checkpoints[:position - 1]):
+                if name == "read" and previous.event.tool in ("write", "edit") and previous.result is not None:
+                    break
+                if previous.signature == signature and previous.result is not None:
+                    reason = f"Repeated {name} call without progress."
+                    self.session.blocked(name, reason, path)
+                    raise Stop(reason)
 
         while True:
             attempts = [e for e in self.session.state.events if e.kind == kind]
@@ -121,7 +141,10 @@ class Execution:
             encoded = None
             try:
                 with deadline.until(start + reserved):
-                    value = result.validate_python(operation(), strict=True)
+                    generated = operation() if name else operation(prompt + CORRECTION if correcting else prompt)
+                    value = result.validate_python(generated, strict=True)
+                    if check is not None:
+                        check(value)
                     if name in (None, "passages"):
                         record("parsed_response" if name is None else "retrieved_passages", value=value)
                     if position:
@@ -169,6 +192,10 @@ class Execution:
             if (name and name not in ("write", "edit") and outcome in ("timeout", "transient")
                     and retries < self.settings.max_retries):
                 self.session.notify(LiveEvent("retry", event))
+                continue
+            if (outcome == "invalid_output" and can_correct and not correcting
+                    and len(attempts) + 1 < self.settings.max_model_calls):
+                correcting = True
                 continue
             if failure:
                 if optional:

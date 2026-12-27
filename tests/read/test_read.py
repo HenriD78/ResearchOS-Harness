@@ -1,5 +1,6 @@
 """The reading skill through the real controller, with a scripted model."""
 
+import os
 import subprocess
 import sys
 
@@ -322,6 +323,80 @@ def test_workspace_broad_question_and_ungrounded_replay(tmp_path):
     assert controller.handle(run).status == "done"
 
 
+@pytest.mark.parametrize("change", [
+    "replace", "remove",
+    pytest.param("preserve_mtime", marks=pytest.mark.skipif(
+        os.name != "posix", reason="POSIX ctime changes on write")),
+])
+def test_changed_workspace_pdf_blocks_interrupted_replay(tmp_path, change):
+    from unittest.mock import Mock
+
+    from researchos.core.catalog import pdf_id
+
+    pdf = write_pdf(tmp_path / "a.pdf", PAGES)
+    if change == "preserve_mtime":
+        new_pages = [[paragraph.replace("84%", "12%") for paragraph in page] for page in PAGES]
+        replacement = write_pdf(tmp_path / "new.pdf", new_pages).read_bytes()
+        original = pdf.read_bytes()
+        size = max(len(original), len(replacement))
+        # PDF readers permit trailing whitespace after the document.
+        pdf.write_bytes(original.ljust(size, b"\n"))
+        replacement = replacement.ljust(size, b"\n")
+    settings = Settings(workspace_dir=tmp_path, session_dir=tmp_path / "sessions", retrieval="bm25")
+    model = Mock()
+    model.generate.side_effect = KeyboardInterrupt()
+    controller = build(settings, model=model)
+    selected = pdf_id(controller.registry.workspace, "a.pdf")
+    plan = Request(session_id="study", action="plan", mode="read", question=QUESTION, paper_ids=[selected])
+    assert controller.handle(plan).status == "planned"
+    run = Request(session_id="study", action="run")
+    with pytest.raises(KeyboardInterrupt):
+        controller.handle(run)
+    saved = controller.handle(Request(session_id="study", action="resume"))
+    assert saved.status == "planned" and tools(saved) == ["paper", "passages"]
+    model.generate.assert_called_once()
+
+    if change == "replace":
+        write_pdf(tmp_path / "new.pdf", [["The method reaches 12% accuracy."]]).replace(pdf)
+    elif change == "preserve_mtime":
+        before = pdf.stat()
+        pdf.write_bytes(replacement)
+        os.utime(pdf, ns=(before.st_atime_ns, before.st_mtime_ns))
+        after = pdf.stat()
+        assert (after.st_ino, after.st_size, after.st_mtime_ns) == (
+            before.st_ino, before.st_size, before.st_mtime_ns)
+    else:
+        pdf.unlink()
+    model = Model(reading(GOOD | {"passage_id": "p2-1"}))
+    reopened = build(settings, model=model)
+    reply = reopened.handle(run)
+    assert reply.status == "needs_input" and "PDF changed" in reply.answer.markdown
+    assert not reply.answer.refs and tools(reply) == ["paper", "passages"]
+    assert reply.events[:-1] == saved.events and reply.events[-1].kind == "needs_input"
+    assert not model.prompts and reopened.handle(run) == reply
+
+
+def test_changed_workspace_pdf_blocks_answer_after_generation(tmp_path):
+    from researchos.core.catalog import pdf_id
+
+    pdf = write_pdf(tmp_path / "a.pdf", PAGES)
+    settings = Settings(workspace_dir=tmp_path, session_dir=tmp_path / "sessions", retrieval="bm25")
+
+    class ReplacingModel(Model):
+        def generate(self, prompt, schema):
+            write_pdf(tmp_path / "new.pdf", [["The method reaches 12% accuracy."]]).replace(pdf)
+            return super().generate(prompt, schema)
+
+    model = ReplacingModel(reading(GOOD | {"passage_id": "p2-1"}))
+    ctl = build(settings, model=model)
+    selected = pdf_id(ctl.registry.workspace, "a.pdf")
+    plan = Request(session_id="study", action="plan", mode="read", question=QUESTION, paper_ids=[selected])
+    assert ctl.handle(plan).status == "planned"
+    reply = ctl.handle(Request(session_id="study", action="run"))
+    assert reply.status == "needs_input" and "PDF changed" in reply.answer.markdown
+    assert not reply.answer.refs
+
+
 def test_offline_demo_shows_success_and_failure():
     out = subprocess.run([sys.executable, "-m", "examples.reading.demo"], check=True,
                          capture_output=True, encoding="utf-8").stdout
@@ -405,18 +480,21 @@ def test_workspace_entry_points_and_historical_replay(tmp_path, monkeypatch):
     assert demo.handle(Request(session_id="api", action="resume")).status == "needs_input"
     assert demo.registry.skills["read"].version == "demo-1"
 
-    # A previous release stored short IDs and no timing fields.
+    # A previous release stored IDs without ctime, short passage IDs and no timing fields.
     log = next(path for path in settings.session_dir.rglob("*.jsonl")
-               if json.loads(path.read_text().splitlines()[0])["id"] == "api")
-    old_id = selected + "-p2-1"
-    lines = log.read_text().replace(replies[0][1].refs[0].passage_id, old_id).splitlines()
+               if json.loads(path.read_text(encoding="utf-8").splitlines()[0])["id"] == "api")
+    prefix, version, relative = selected.split(":", 2)
+    old_selected = f"{prefix}:{version.rsplit('-', 1)[0]}:{relative}"
+    old_id = old_selected + "-p2-1"
+    text = log.read_text(encoding="utf-8").replace(replies[0][1].refs[0].passage_id, old_id)
+    lines = text.replace(selected, old_selected).splitlines()
     entries = [json.loads(line) for line in lines]
     for entry in entries:
         entry.pop("active_seconds", None)
         entry.pop("reserved_seconds", None)
         if entry.get("plan"):
             entry["signature"] = "previous-version"
-    log.write_text("".join(json.dumps(entry) + "\n" for entry in entries))
+    log.write_text("".join(json.dumps(entry) + "\n" for entry in entries), encoding="utf-8")
     write_pdf(tmp_path / "a.pdf", [["New document."]])
     for action in ("resume", "run"):
         old = build(settings).handle(Request(session_id="api", action=action))

@@ -14,7 +14,8 @@ def pdf_id(workspace: Workspace, relative: str) -> str:
     if target.suffix.lower() != ".pdf" or not target.is_file():
         raise Stop("Select an existing PDF inside this workspace.")
     info = target.stat()
-    return f"pdf:{info.st_ino:x}-{info.st_size:x}-{info.st_mtime_ns:x}:{relative}"
+    # shortcut: metadata identity relies on POSIX ctime, use content hashing if weak timestamps matter.
+    return f"pdf:{info.st_ino:x}-{info.st_size:x}-{info.st_mtime_ns:x}-{info.st_ctime_ns:x}:{relative}"
 
 
 def pdf_name(paper_id: str) -> str | None:
@@ -22,6 +23,19 @@ def pdf_name(paper_id: str) -> str | None:
     if prefix == "pdf":
         return relative.partition(":")[2] or None
     return None
+
+
+def checked_pdf_name(workspace: Workspace, paper_id: str) -> str | None:
+    """Resolve a local selection only while it still identifies the same file version."""
+    relative = pdf_name(paper_id)
+    if relative is None:
+        return None
+    try:
+        if pdf_id(workspace, relative) == paper_id:
+            return relative
+    except (Stop, OSError):
+        pass
+    raise Stop("PDF changed or selection is outdated. Select it with /pdf and submit the question again.", "needs_input")
 
 
 def with_workspace_pdfs(plugins: list[Plugin], workspace: Workspace) -> list[Plugin]:
@@ -35,13 +49,11 @@ def with_workspace_pdfs(plugins: list[Plugin], workspace: Workspace) -> list[Plu
     discovery = installed.get("discover")
 
     def lookup(paper_id):
-        relative = pdf_name(paper_id)
+        relative = checked_pdf_name(workspace, paper_id)
         if not relative:
             if discovery:
                 return discovery.tools["paper"](paper_id=paper_id)
             raise ToolError("NOT_FOUND")
-        if pdf_id(workspace, relative) != paper_id:
-            raise Stop("PDF changed. Select it with /pdf and submit the question again.", "needs_input")
         path = workspace.path(relative)
         # Local files have no catalog metadata. Year zero is never shown as a publication date.
         return Paper(id=paper_id, title=path.stem.strip() or path.name, year=0, abstract="",

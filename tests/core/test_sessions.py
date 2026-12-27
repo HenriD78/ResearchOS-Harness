@@ -9,7 +9,9 @@ from examples.v1.fixtures import PAPERS, plugins
 from researchos.bootstrap import build
 from researchos.contracts import Answer, Passage, Request
 from researchos.core.config import Settings
+from researchos.core.events import Stop
 from researchos.core.providers.base import usage
+from researchos.core.storage import storage_lock
 
 
 def req(action="plan", question="", session="s1", **fields):
@@ -17,7 +19,17 @@ def req(action="plan", question="", session="s1", **fields):
 
 
 def records(path):
-    return [json.loads(line) for line in path.read_text().splitlines()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_storage_allows_multiple_writers_but_excludes_reset(tmp_path):
+    with storage_lock(tmp_path):
+        with storage_lock(tmp_path), pytest.raises(Stop, match="storage is busy"):
+            with storage_lock(tmp_path, exclusive=True):
+                pytest.fail("Reset acquired storage during active sessions")
+    with storage_lock(tmp_path, exclusive=True), pytest.raises(Stop, match="storage is busy"):
+        with storage_lock(tmp_path):
+            pytest.fail("Session acquired storage during reset")
 
 
 def test_model_checkpoint_redacts_prompt_and_preserves_usage(tmp_path):
@@ -42,7 +54,7 @@ def test_model_checkpoint_redacts_prompt_and_preserves_usage(tmp_path):
     with pytest.raises(KeyboardInterrupt):
         ctl.handle(req("run"))
     path, = tmp_path.glob("*.jsonl")
-    assert "private text" not in path.read_text()
+    assert "private text" not in path.read_text(encoding="utf-8")
     restored = build(settings, plugins=items, model=model)
     result = restored.handle(req("run"))
     assert result.status == "done"
@@ -250,7 +262,7 @@ def test_corrupt_log_is_preserved(tmp_path, damage):
     lines = [json.dumps(e) for e in entries]
     if damage == "line":
         lines[1] = "invalid"
-    path.write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     before = path.read_bytes()
     for request in [req("resume"), req("run"), req(question="Find papers")]:
         assert ctl.handle(request).status == "error"

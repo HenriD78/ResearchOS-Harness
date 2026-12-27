@@ -261,7 +261,7 @@ def help_commands(console: Console):
     for name, tip in COMMANDS.items():
         table.add_row(name, tip)
     console.print(table)
-    console.print(Text("\n  Tab complete · ↑↓ history · Ctrl+O sessions · Ctrl+N new"
+    console.print(Text("\n  Type / for suggestions · Tab complete · ↑↓ select or recall · Ctrl+O sessions · Ctrl+N new"
                        "\n  F2 toggle citations · Esc close · Ctrl+L clear · Ctrl+C cancel · Ctrl+D exit\n", "dim"))
 
 

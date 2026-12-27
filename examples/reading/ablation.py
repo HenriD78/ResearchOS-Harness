@@ -114,7 +114,7 @@ def main():
             start = perf_counter()
             try:
                 if variant in "AB":
-                    prompt = args.question if variant == "A" else instructions.read_text() + "\nQuestion: " + args.question
+                    prompt = args.question if variant == "A" else instructions.read_text(encoding="utf-8") + "\nQuestion: " + args.question
                     result = raw(config, prompt)
                 else:
                     if variant == "C":

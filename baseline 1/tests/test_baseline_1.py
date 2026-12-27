@@ -36,8 +36,8 @@ def connection(tmp_path, monkeypatch):
 
 def read_results():
     directory, = Path("results").glob("baseline_1_*")
-    records = [json.loads(line) for line in (directory / "results.jsonl").read_text().splitlines()]
-    with (directory / "summary.csv").open(newline="") as summary:
+    records = [json.loads(line) for line in (directory / "results.jsonl").read_text(encoding="utf-8").splitlines()]
+    with (directory / "summary.csv").open(newline="", encoding="utf-8") as summary:
         return records, list(csv.DictReader(summary))
 
 
@@ -70,7 +70,7 @@ def test_independent_batch_with_timeout_and_truncation(connection):
         {"id": key, "question": f"Prompt {key}", "category": "test", "gold": "private"}
         for key in ["one", "two", "three", "four"]
     ]
-    Path("batch.jsonl").write_text("\n".join(map(json.dumps, rows)))
+    Path("batch.jsonl").write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
     connection.getresponse.side_effect = [
         response({"models": [{"name": "other:1b"}]}),
         reply("First answer"), TimeoutError(), reply("Cut off", "length"), reply("Last answer"),
@@ -126,7 +126,7 @@ def test_client_errors(connection, failure, message):
 @pytest.mark.parametrize("bad_line", ["{", "[]", "{}", '{"question":" "}',
                                       '{"id":"q","question":"Duplicate"}'])
 def test_invalid_batch_fails_before_inference(connection, bad_line, capsys):
-    Path("bad.jsonl").write_text('{"id":"q","question":"Valid"}\n' + bad_line)
+    Path("bad.jsonl").write_text('{"id":"q","question":"Valid"}\n' + bad_line, encoding="utf-8")
     with pytest.raises(SystemExit) as exc:
         main(["--input", "bad.jsonl"])
     assert exc.value.code == 2
