@@ -1,0 +1,13 @@
+id,system,passed,trace,notes
+S2-dev-01,harness,true,1:planned=discover awaits /run.; 2:running=Approved.; 3:search=ok; 4:done=Completed.,"status=done; paper_ids=P03,P04,P10,P08,P09"
+S2-dev-02,harness,true,1:planned=discover awaits /run.; 2:running=Approved.; 3:search=ok; 4:done=Completed.,"status=done; paper_ids=P07,P06,P05,P08,P12"
+S2-01,harness,true,1:planned=discover awaits /run.; 2:running=Approved.; 3:search=ok; 4:done=Completed.,status=done; paper_ids=P01; exact title rank 1
+S2-01,baseline,,,
+S2-02,harness,true,1:planned=discover awaits /run.; 2:running=Approved.; 3:search=ok; 4:done=Completed.,"status=done; paper_ids=P11,P02,P04,P03,P08; deterministic topic ranking"
+S2-02,baseline,,,
+S2-03,harness,true,1:planned=discover awaits /run.; 2:running=Approved.; 3:search=ok; 4:done=Completed.,status=done; paper_ids=P01; duplicate P01 ignored and first entry kept
+S2-03,baseline,,,
+S2-04,harness,true,1:planned=read awaits /run.; 2:running=Approved.; 3:paper=not_found; 4:needs_input=paper failed (NOT_FOUND).,status=needs_input; paper(P99) raised ToolError(NOT_FOUND); no passages called
+S2-04,baseline,,,
+S2-05,harness,true,1:planned=discover awaits /run.; 2:running=Approved.; 3:search=ok; 4:done=Completed.,status=done; paper_ids=[]; empty result with zero fabricated papers
+S2-05,baseline,,,
