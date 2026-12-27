@@ -18,6 +18,8 @@ researchos = "researchos.ui.cli:main"
 gemini = ["google-genai>=1.38,<3", "python-dotenv>=1,<2"]
 reading = ["PyMuPDF>=1.28.2,<2"]
 test = ["pytest>=8,<10"]
+ui = ["streamlit>=1.40,<2"]
+evaluation = ["pandas>=2.2,<4", "matplotlib>=3.9,<4", "jupyter>=1.1,<2"]
 
 [tool.setuptools.packages.find]
 include = ["researchos", "researchos.*"]
