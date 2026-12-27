@@ -201,15 +201,17 @@ class SkillContext:
     def validate(self, value) -> Answer:
         self._execution.complete()
         answer = Answer.model_validate(value, strict=True)
-        if answer.verdict == "insufficient" and self._plan.mode != "read":
+        if answer.verdict == "insufficient" and self._plan.mode == "discover":
             raise Stop("Insufficient evidence for a conclusion.", "insufficient")
         if not set(answer.paper_ids) <= self._papers.keys() or not set(answer.refs) <= self._verified:
             raise Stop("Answer contains unverified evidence.", "insufficient")
         if self._plan.mode != "discover":
             required = set(self._plan.paper_ids)
-            if self._plan.mode == "read" and answer.verdict == "insufficient":
+            if answer.verdict == "insufficient":
                 if set(answer.paper_ids) != required:
                     raise Stop("Missing selected paper.", "insufficient")
+                if self._comparison and self._comparison.verdict != "insufficient":
+                    raise Stop("Comparison verdict missing or inconsistent.")
                 return answer
             if set(answer.paper_ids) != required or {r.paper_id for r in answer.refs} != required:
                 raise Stop("Missing verified citations for the selected papers.", "insufficient")

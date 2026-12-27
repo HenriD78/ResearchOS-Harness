@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from examples.v1.fixtures import PAPERS, plugins
 from researchos.bootstrap import build
-from researchos.contracts import Answer, Request, Route, ToolError
+from researchos.contracts import Answer, Ref, Request, Route, ToolError
 from researchos.core.config import Settings
 from researchos.core.registry import Registry
 
@@ -98,6 +98,27 @@ def test_comparison_variations(settings, matched, missing, status, verdict):
     else:
         assert "compare" not in attempts(reply)
         assert "P02" in reply.answer.markdown
+
+
+@pytest.mark.parametrize("change,status,text", [
+    ({}, "error", "Comparison verdict missing or inconsistent."),
+    ({"paper_ids": ["P01"]}, "insufficient", "Missing selected paper."),
+    ({"refs": [Ref(paper_id="P01", passage_id="x", page=1, quote="An invented quote")]}, "insufficient", "unverified evidence"),
+])
+def test_insufficient_comparison_is_still_validated(settings, change, status, text):
+    items = plugins()
+    index = next(i for i, item in enumerate(items) if item.name == "compare")
+    original = items[index].execute
+
+    def execute(plan, ctx):
+        # The rules found a real difference, so the skill may not claim missing evidence.
+        return original(plan, ctx).model_copy(update={"verdict": "insufficient", "markdown": "Unsafe", **change})
+
+    items[index] = replace(items[index], execute=execute)
+    ctl = build(settings, plugins=items)
+    ctl.handle(COMPARE)
+    reply = ctl.handle(RUN)
+    assert reply.status == status and text in reply.answer.markdown and "Unsafe" not in reply.answer.markdown
 
 
 @pytest.mark.parametrize("question", [

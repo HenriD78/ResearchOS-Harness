@@ -86,11 +86,15 @@ def test_missing_result_is_insufficient_without_a_correction(run):
     _, reply = run(model)
     assert reply.status == "insufficient" and len(model.prompts) == 1
     assert calls(reply) == TOOLS[:-1]
+    assert reply.answer.verdict == "insufficient" and len(reply.answer.refs) == 1
+    assert "| Result | 84% [1] | not found |" in reply.answer.markdown
+    assert "No verified result for the second paper." in reply.answer.markdown
 
 
 def test_unstated_condition_is_insufficient(run):
     _, reply = run(Model((result(1, 84), result(2, 81, protocol=None))))
     assert reply.status == "insufficient" and calls(reply) == TOOLS
+    assert "second result: protocol" in reply.answer.markdown and len(reply.answer.refs) == 2
 
 
 def test_rejected_result_gets_one_correction(run):
