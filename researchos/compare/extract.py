@@ -12,6 +12,7 @@ from pydantic import Field
 from researchos.contracts import Finding, Paper, Passage, Record, Ref
 from researchos.evidence import locate
 from researchos.evidence.citations import quantities
+from researchos.evidence.pdf import squash
 
 from .rules import normalize, normalize_unit
 
@@ -24,15 +25,18 @@ TABLE_ROW = re.compile(r"\d[\d.,]*+(?:[^\w]+\d[\d.,]*+){2}")
 
 
 class Result(Record):
-    """One result as proposed by the model, before any check."""
+    """One result as proposed by the model, before any check.
+
+    Nullable fields have no default, so a small model cannot silently skip them.
+    """
     passage_id: str = Field(description="Label of the passage that contains the quote.")
     quote: str = Field(description="Continuous text copied from that passage, including the value.")
-    value: float | None = Field(default=None, description="The reported score, as written in the quote.")
-    unit: str | None = Field(default=None, description="Unit of the value, for example %.")
-    metric: str | None = None
-    dataset: str | None = None
-    split: str | None = Field(default=None, description="Evaluation split, for example test.")
-    protocol: str | None = Field(default=None, description="Evaluation setting, for example 5-shot.")
+    value: float | None = Field(description="The reported score, as written in the quote.")
+    unit: str | None = Field(description="Unit of the value, for example %.")
+    metric: str | None = Field(description="What the value measures, for example accuracy.")
+    dataset: str | None = Field(description="Dataset or benchmark of this result.")
+    split: str | None = Field(description="Evaluation split, for example test.")
+    protocol: str | None = Field(description="Evaluation setting, for example 5-shot.")
     reported_from: str | None = Field(default=None, description=(
         "Name of the other paper when this value is copied from it. Null for the authors' own result."))
 
@@ -70,14 +74,36 @@ def build_prompt(question: str, papers: list[Paper], sources: list[dict[str, Pas
 def _stated(text: str, passages: list[Passage]) -> bool:
     """Every word of a condition must appear in one retrieved passage of the same paper."""
     words = set(re.findall(r"\w+", normalize(text)))
-    return bool(words) and any(words <= set(re.findall(r"\w+", normalize(p.text))) for p in passages)
+    # A bare number such as "1" names no condition and matches almost any passage.
+    return any(w[-1].isalpha() for w in words) and any(words <= set(re.findall(r"\w+", normalize(p.text))) for p in passages)
+
+
+def _locate(quote: str, text: str) -> str | None:
+    """Find the quote. Add a neighboring word when the shared check needs it.
+
+    locate() refuses a cut between a number and the next word, which may be its unit.
+    In a table, "61.1 Standard Prompting 1 81.8 Self-Correct" has such a cut on both sides.
+    """
+    found = locate(quote, text)
+    if found:
+        return found
+    quote, text = squash(quote), squash(text)
+    before, match, after = text.partition(quote)
+    # Only extend a verbatim quote made of whole words. This never completes a number.
+    if not match or (before and before[-1] != " ") or (after and after[0] != " "):
+        return None
+    previous, following = before.split()[-1:], after.split()[:1]
+    for words in ([quote, *following], [*previous, quote], [*previous, quote, *following]):
+        if found := locate(" ".join(words), text):
+            return found
+    return None
 
 
 def _quote(result: Result, labeled: dict[str, Passage]) -> tuple[Ref | None, str]:
     passage = labeled.get(result.passage_id)
     if passage is None:
         return None, f"unknown passage_id {result.passage_id!r}, choose from {', '.join(labeled)}"
-    quote = locate(result.quote, passage.text)
+    quote = _locate(result.quote, passage.text)
     if quote is None:
         return None, f"the quote is not in passage {result.passage_id}"
     if len(WORD.findall(quote)) < MIN_QUOTE_WORDS:

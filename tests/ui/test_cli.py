@@ -828,7 +828,14 @@ def test_cli_unavailable_skills_do_not_run_offline_fixtures(tmp_path):
     cli = Terminal(controller, screen())
     cli.dispatch("/research retrieval")
     assert cli.latest.status == "error" and "Missing discover" in cli.latest.answer.markdown
-    cli.dispatch("/compare P01 P02 accuracy")
-    assert cli.latest.status == "error" and "Missing compare" in cli.latest.answer.markdown
     cli.dispatch("/run")
     assert not any(e.kind in ("model", "tool") for e in cli.latest.events)
+
+
+def test_cli_comparison_of_unknown_papers_stops_at_lookup(tmp_path):
+    cli = Terminal(build_cli(Settings(session_dir=tmp_path)), screen())
+    cli.dispatch("/compare P98 P99 accuracy")
+    assert cli.latest.status == "planned" and cli.latest.plan.paper_ids == ["P98", "P99"]
+    cli.dispatch("/run")
+    assert cli.latest.status == "needs_input" and "NOT_FOUND" in cli.latest.answer.markdown
+    assert [(e.kind, e.tool) for e in cli.latest.events if e.kind in ("model", "tool")] == [("tool", "paper")]

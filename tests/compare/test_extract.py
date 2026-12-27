@@ -74,9 +74,34 @@ def test_table_row_without_headers_is_rejected(quote):
 def test_labeled_line_with_two_numbers_is_accepted():
     text = "Standard Prompting (ours) 1 81.8 Self-Correct* 7 75.1"
     assert to_finding(result(quote=text, value=81.8), labeled(text))[0].value == 81.8
-    # The shared locate() refuses a cut after "81.8" because "Self" could be its unit.
-    cut = result(quote="Standard Prompting (ours) 1 81.8", value=81.8)
-    assert to_finding(cut, labeled(text))[0] == Finding()
+
+
+def test_quote_ending_at_a_number_includes_the_next_word():
+    text = "Standard Prompting (ours) 1 81.8 Self-Correct* 7 75.1"
+    source = labeled(text)
+    found, _ = to_finding(result(quote="Standard Prompting (ours) 1 81.8", value=81.8), source)
+    assert found.value == 81.8 and found.ref.quote == "Standard Prompting (ours) 1 81.8 Self-Correct*"
+    assert check_refs([found.ref], list(source.values()))
+
+
+def test_quote_between_two_table_rows_includes_both_neighbors():
+    text = "Self-Correct* 7 61.1 Standard Prompting (ours) 1 81.8 Self-Correct* 7 75.1"
+    source = labeled(text)
+    found, _ = to_finding(result(quote="Standard Prompting (ours) 1 81.8", value=81.8), source)
+    assert found.ref.quote == "61.1 Standard Prompting (ours) 1 81.8 Self-Correct*"
+    assert check_refs([found.ref], list(source.values()))
+
+
+def test_extending_a_quote_reveals_the_unit_and_never_completes_a_number():
+    text = "The mean latency is 12.5 ms in total."
+    cut = result(quote="The mean latency is 12.5", value=12.5, unit="%")
+    assert to_finding(cut, labeled(text))[0].unit is None
+    partial = result(quote="The mean latency is 12", value=12, unit="ms")
+    assert to_finding(partial, labeled(text))[0] == Finding()
+
+
+def test_bare_number_is_not_a_condition():
+    assert to_finding(result(protocol="5"), labeled())[0].protocol is None
 
 
 @pytest.mark.parametrize("field", ["dataset", "split", "metric", "protocol"])
@@ -137,7 +162,10 @@ def test_labels_keep_papers_apart_and_prompt_hides_long_ids():
 def test_model_output_is_strictly_validated():
     assert Extraction.model_validate_json('{"first": null, "second": null}').first is None
     with pytest.raises(ValidationError):
-        Extraction.model_validate({"first": {"passage_id": "1-1", "quote": "q", "winner": True}})
+        Extraction.model_validate({"first": result().model_dump() | {"winner": True}})
+    skipped = result().model_dump(exclude={"metric"})
+    with pytest.raises(ValidationError):
+        Extraction.model_validate({"first": skipped})
 
 
 def test_extracted_findings_work_with_the_rules():
