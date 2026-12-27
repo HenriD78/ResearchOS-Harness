@@ -823,13 +823,12 @@ def test_click_citations_in_prompt_across_modes_and_resume(tmp_path, monkeypatch
         assert not cli.prompt.citations.answers
 
 
-def test_cli_unavailable_skills_do_not_run_offline_fixtures(tmp_path):
-    controller = build_cli(Settings(session_dir=tmp_path))
-    cli = Terminal(controller, screen())
-    cli.dispatch("/research retrieval")
-    assert cli.latest.status == "error" and "Missing discover" in cli.latest.answer.markdown
-    cli.dispatch("/run")
-    assert not any(e.kind in ("model", "tool") for e in cli.latest.events)
+def test_cli_installed_skills_plan_without_running_offline_fixtures(tmp_path):
+    cli = Terminal(build_cli(Settings(session_dir=tmp_path)), screen())
+    for command, mode in (("/research retrieval", "discover"), ("/compare P01 P02 accuracy", "compare")):
+        cli.dispatch(command)
+        assert cli.latest.status == "planned" and cli.latest.plan.mode == mode
+        assert not any(e.kind in ("model", "tool") for e in cli.latest.events)
 
 
 def test_cli_comparison_of_unknown_papers_stops_at_lookup(tmp_path):
