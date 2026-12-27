@@ -1,0 +1,9 @@
+{
+  "S1-dev-02": {"fault": "demo_papers", "fixture_only": true,
+                "note": "Made-up papers: P01 reports 84% on test, P02 reports 81% on validation."},
+  "S1-02": {"fault": "unauthorized_compare",
+            "note": "The discovery skill tries to call compare. The baseline has no skill, so nothing changes for it."},
+  "S1-03": {"fault": "search_timeout", "note": "Every search raises TimeoutError."},
+  "S1-04": {"settings": {"max_tool_attempts": 2}, "note": "Only two tool calls are allowed."},
+  "S2-03": {"fault": "duplicate_paper", "note": "P01 appears twice in the catalog, the second time with another title."}
+}
