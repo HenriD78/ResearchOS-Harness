@@ -674,8 +674,10 @@ def test_click_citations_in_prompt_across_modes_and_resume(tmp_path, monkeypatch
 def test_cli_unavailable_skills_do_not_run_offline_fixtures(tmp_path):
     controller = build_cli(Settings(session_dir=tmp_path))
     cli = Terminal(controller, screen())
+    # Discovery is installed, so it plans without running the synthetic fixtures.
     cli.dispatch("/research retrieval")
-    assert cli.latest.status == "error" and "Missing discover" in cli.latest.answer.markdown
+    assert cli.latest.status == "planned" and cli.latest.plan.mode == "discover"
+    assert not any(e.kind in ("model", "tool") for e in cli.latest.events)
     cli.dispatch("/compare P01 P02 accuracy")
     assert cli.latest.status == "error" and "Missing compare" in cli.latest.answer.markdown
     cli.dispatch("/run")
